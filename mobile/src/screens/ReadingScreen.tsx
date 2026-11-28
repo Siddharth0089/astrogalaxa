@@ -313,47 +313,42 @@ function FlipCard({
       >
         {ROMAN_SLOTS[index] || ""} · {card.position}
       </Text>
-      {flipped ? (
-        <View
+      <Pressable
+        accessibilityRole="button"
+        onPress={onFlip}
+        style={{
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+          borderRadius: 999,
+          backgroundColor: flipped
+            ? isReversed
+              ? "rgba(255, 180, 171, 0.12)"
+              : "rgba(127, 224, 168, 0.12)"
+            : "rgba(243, 197, 86, 0.2)",
+          borderWidth: 1,
+          borderColor: flipped
+            ? isReversed
+              ? "rgba(255, 180, 171, 0.35)"
+              : "rgba(127, 224, 168, 0.35)"
+            : "rgba(243, 197, 86, 0.65)",
+        }}
+      >
+        <Text
           style={{
-            paddingHorizontal: 8,
-            paddingVertical: 2,
-            borderRadius: 999,
-            backgroundColor: isReversed
-              ? "rgba(255, 180, 171, 0.1)"
-              : "rgba(127, 224, 168, 0.1)",
-            borderWidth: 1,
-            borderColor: isReversed
-              ? "rgba(255, 180, 171, 0.3)"
-              : "rgba(127, 224, 168, 0.3)",
+            color: flipped
+              ? isReversed
+                ? "#FFB4AB"
+                : "#7FE0A8"
+              : C.gold,
+            fontSize: 10.5,
+            fontWeight: "700",
           }}
         >
-          <Text
-            style={{
-              color: isReversed ? "#FFB4AB" : "#7FE0A8",
-              fontSize: 10.5,
-              fontWeight: "700",
-            }}
-          >
-            {isReversed ? reversedLabel : uprightLabel}
-          </Text>
-        </View>
-      ) : (
-        <View
-          style={{
-            backgroundColor: "rgba(243, 197, 86, 0.14)",
-            borderWidth: 1,
-            borderColor: "rgba(243, 197, 86, 0.35)",
-            borderRadius: 999,
-            paddingHorizontal: 9,
-            paddingVertical: 2,
-          }}
-        >
-          <Text style={{ color: "#F6E7B8", fontSize: 10.5, fontWeight: "600" }}>
-            …
-          </Text>
-        </View>
-      )}
+          {flipped
+            ? `${isReversed ? reversedLabel : uprightLabel} · ↻`
+            : "↻ Flip Card"}
+        </Text>
+      </Pressable>
     </View>
   );
 }

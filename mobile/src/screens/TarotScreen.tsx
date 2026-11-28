@@ -175,18 +175,18 @@ export function TarotScreen({
   const activeQuota = getModeQuota(mode);
   const modeRemaining = activeQuota.remainingToday;
   const modeMax = activeQuota.maxDailyCards;
-  const modeExhausted = quota !== null && modeRemaining < targetCount;
+  const maxSelectable = quota ? Math.max(0, Math.min(targetCount, modeRemaining)) : targetCount;
+  const modeExhausted = quota !== null && modeRemaining < 1;
   const allModesExhausted =
     quota !== null &&
-    getModeQuota("threeCard").remainingToday < 3 &&
+    getModeQuota("threeCard").remainingToday < 1 &&
     getModeQuota("daily").remainingToday < 1 &&
     getModeQuota("yesNo").remainingToday < 1;
 
   const otherAvailableModes = (["threeCard", "daily", "yesNo"] as const).filter(
     (m) => {
       if (m === mode) return false;
-      const need = m === "threeCard" ? 3 : 1;
-      return getModeQuota(m).remainingToday >= need;
+      return getModeQuota(m).remainingToday >= 1;
     },
   );
 
@@ -339,7 +339,11 @@ export function TarotScreen({
   };
 
   const submitReading = async (chosenIds: string[]) => {
-    if (chosenIds.length !== targetCount || busy || modeExhausted) return;
+    if (chosenIds.length < 1 || chosenIds.length > maxSelectable || busy || modeExhausted) return;
+    if (autoRevealTimer.current) {
+      clearTimeout(autoRevealTimer.current);
+      autoRevealTimer.current = null;
+    }
     setBusy(true);
     setError("");
     const orientations = chosenIds.map(() =>
@@ -403,15 +407,15 @@ export function TarotScreen({
       setCards(cards.filter((x) => x !== id));
       return;
     }
-    if (cards.length >= targetCount) return;
+    if (cards.length >= maxSelectable) return;
 
     const next = [...cards, id];
     setCards(next);
 
-    if (next.length === targetCount) {
+    if (next.length === maxSelectable) {
       autoRevealTimer.current = setTimeout(() => {
         void submitReading(next);
-      }, 280);
+      }, 320);
     }
   };
 
@@ -529,9 +533,7 @@ export function TarotScreen({
                 fontWeight: "700",
               }}
             >
-              {mode === "threeCard"
-                ? t.modeQuotaLeft(modeRemaining >= 3 ? 1 : 0, 1, t.modes.threeCard.label)
-                : t.modeQuotaLeft(modeRemaining, modeMax, t.modes[mode].label)}
+              {t.modeQuotaLeft(modeRemaining, modeMax, t.modes[mode].label)}
             </Text>
             <Text style={{ color: C.muted, fontSize: 11 }}>
               {t.quotaHint}
@@ -539,8 +541,7 @@ export function TarotScreen({
           </View>
           <View style={{ flexDirection: "row", gap: 4 }}>
             {(["threeCard", "daily", "yesNo"] as const).map((m) => {
-              const need = m === "threeCard" ? 3 : 1;
-              const open = getModeQuota(m).remainingToday >= need;
+              const open = getModeQuota(m).remainingToday >= 1;
               return (
                 <View
                   key={m}
@@ -700,14 +701,14 @@ export function TarotScreen({
           >
             {(
               [
-                { id: "threeCard" as const, need: 3 },
-                { id: "daily" as const, need: 1 },
-                { id: "yesNo" as const, need: 1 },
+                { id: "threeCard" as const },
+                { id: "daily" as const },
+                { id: "yesNo" as const },
               ] as const
             ).map((m) => {
               const active = mode === m.id;
               const qm = getModeQuota(m.id);
-              const doneForMode = quota !== null && qm.remainingToday < m.need;
+              const doneForMode = quota !== null && qm.remainingToday < 1;
               const modeCopy = t.modes[m.id];
               return (
                 <Pressable
@@ -746,9 +747,7 @@ export function TarotScreen({
                   >
                     {doneForMode
                       ? "✓"
-                      : m.id === "threeCard"
-                        ? modeCopy.cap
-                        : `${qm.remainingToday}/${qm.maxDailyCards}`}
+                      : `${qm.remainingToday}/${qm.maxDailyCards}`}
                   </Text>
                 </Pressable>
               );
@@ -983,33 +982,11 @@ export function TarotScreen({
 
             {/* Sanctuary Pedestal Slots */}
             <View style={{ flexDirection: "row", gap: 10 }}>
-              {slotLabels.map((slot, i) => {
+              {slotLabels.slice(0, Math.max(1, maxSelectable)).map((slot, i) => {
                 const filled = cards[i] !== undefined;
                 const isNextSlot = !filled && i === cards.length && !modeExhausted;
-                return (
-                  <View
-                    key={slot.title}
-                    style={{
-                      flex: 1,
-                      borderRadius: 14,
-                      borderWidth: isNextSlot ? 1.5 : 1,
-                      borderStyle: filled || isNextSlot ? "solid" : "dashed",
-                      borderColor: filled
-                        ? "rgba(243, 197, 86, 0.78)"
-                        : isNextSlot
-                          ? "rgba(243, 197, 86, 0.52)"
-                          : "rgba(243, 197, 86, 0.22)",
-                      backgroundColor: filled
-                        ? "rgba(243, 197, 86, 0.12)"
-                        : isNextSlot
-                          ? "rgba(243, 197, 86, 0.05)"
-                          : "rgba(255, 255, 255, 0.025)",
-                      paddingVertical: 10,
-                      paddingHorizontal: 8,
-                      alignItems: "center",
-                      gap: 5,
-                    }}
-                  >
+                const slotContent = (
+                  <>
                     <Text
                       style={{
                         color: filled || isNextSlot ? C.gold : C.muted,
@@ -1035,7 +1012,7 @@ export function TarotScreen({
                           resizeMode="cover"
                         />
                         <Text style={{ color: "#F6E7B8", fontSize: 12, fontWeight: "700" }}>
-                          {t.slots.drawn}
+                          {t.slots.drawn} · ↻
                         </Text>
                       </View>
                     ) : (
@@ -1049,63 +1026,112 @@ export function TarotScreen({
                         {t.slots.selectBelow}
                       </Text>
                     )}
+                  </>
+                );
+                const slotStyle = {
+                  flex: 1,
+                  borderRadius: 14,
+                  borderWidth: isNextSlot || filled ? 1.5 : 1,
+                  borderStyle: (filled || isNextSlot ? "solid" : "dashed") as "solid" | "dashed",
+                  borderColor: filled
+                    ? "rgba(243, 197, 86, 0.85)"
+                    : isNextSlot
+                      ? "rgba(243, 197, 86, 0.52)"
+                      : "rgba(243, 197, 86, 0.22)",
+                  backgroundColor: filled
+                    ? "rgba(243, 197, 86, 0.14)"
+                    : isNextSlot
+                      ? "rgba(243, 197, 86, 0.05)"
+                      : "rgba(255, 255, 255, 0.025)",
+                  paddingVertical: 10,
+                  paddingHorizontal: 8,
+                  alignItems: "center" as const,
+                  gap: 5,
+                };
+                return filled ? (
+                  <Pressable
+                    key={slot.title}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Flip ${slot.title} card`}
+                    disabled={busy}
+                    onPress={() => void submitReading(cards)}
+                    style={slotStyle}
+                  >
+                    {slotContent}
+                  </Pressable>
+                ) : (
+                  <View key={slot.title} style={slotStyle}>
+                    {slotContent}
                   </View>
                 );
               })}
             </View>
           </View>
 
-          {/* Clear Progress / Instant Reveal Banner (Always visible above the deck!) */}
+          {/* Clear Flip Selected Card CTA (Available immediately for 1, 2, or 3 cards!) */}
           {!modeExhausted && (
-            cards.length === targetCount || busy ? (
-              <Button
-                label={busy ? t.revealBusy : t.revealCta}
-                disabled={busy || cards.length !== targetCount}
-                onPress={() => void submitReading(cards)}
-              />
+            cards.length >= 1 || busy ? (
+              <View style={{ gap: 8 }}>
+                <Button
+                  label={
+                    busy
+                      ? t.revealBusy
+                      : cards.length === 1
+                        ? language === "Hindi"
+                          ? "✦ चुना हुआ कार्ड पलटें व पढ़ें"
+                          : language === "Hinglish"
+                            ? "✦ Selected Card Flip & Read Karein"
+                            : "✦ Flip Selected Card & Read"
+                        : `${t.revealCta} (${cards.length})`
+                  }
+                  disabled={busy}
+                  onPress={() => void submitReading(cards)}
+                />
+                {cards.length < maxSelectable && !busy && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      paddingHorizontal: 4,
+                      gap: 10,
+                    }}
+                  >
+                    <Text style={{ flex: 1, color: C.secondary, fontSize: 12 }}>
+                      {cards.length}/{maxSelectable} · {t.swipeHint(maxSelectable - cards.length)}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setCards([])}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: "rgba(243, 197, 86, 0.3)",
+                      }}
+                    >
+                      <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>
+                        {t.clear}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
             ) : (
               <View
                 style={{
                   borderRadius: 14,
                   borderWidth: 1,
-                  borderColor: cards.length > 0 ? "rgba(243, 197, 86, 0.36)" : "rgba(243, 197, 86, 0.18)",
-                  backgroundColor: cards.length > 0 ? "rgba(243, 197, 86, 0.08)" : "rgba(18, 16, 28, 0.72)",
+                  borderColor: "rgba(243, 197, 86, 0.22)",
+                  backgroundColor: "rgba(18, 16, 28, 0.72)",
                   paddingHorizontal: 14,
                   paddingVertical: 10,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
                 }}
               >
-                <Text
-                  style={{
-                    flex: 1,
-                    color: cards.length > 0 ? "#F6E7B8" : C.secondary,
-                    fontSize: 12.5,
-                    fontWeight: cards.length > 0 ? "700" : "500",
-                  }}
-                >
-                  {cards.length > 0 ? `${cards.length}/${targetCount} · ` : ""}
-                  {t.swipeHint(Math.max(1, targetCount - cards.length))}
+                <Text style={{ color: C.secondary, fontSize: 12.5, fontWeight: "500", textAlign: "center" }}>
+                  {t.swipeHint(Math.max(1, maxSelectable))}
                 </Text>
-                {cards.length > 0 && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setCards([])}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      borderColor: "rgba(243, 197, 86, 0.3)",
-                    }}
-                  >
-                    <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>
-                      {t.clear}
-                    </Text>
-                  </Pressable>
-                )}
               </View>
             )
           )}
@@ -1358,7 +1384,7 @@ export function TarotScreen({
                   paddingHorizontal: 16,
                 }}
               >
-                {t.swipeHint(Math.max(1, targetCount - cards.length))}
+                {t.swipeHint(Math.max(1, maxSelectable - cards.length))}
               </Text>
             </View>
           )}

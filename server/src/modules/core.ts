@@ -241,11 +241,11 @@ usersRouter.get(
     if (!u) throw new AppError(404, "USER_NOT_FOUND", "User not found");
     const messages = threads.length
       ? await ChatMessage.find({
-          threadId: { $in: threads.map((t) => t._id) },
-        })
-          .sort({ createdAt: 1 })
-          .select("threadId sender text createdAt")
-          .lean()
+        threadId: { $in: threads.map((t) => t._id) },
+      })
+        .sort({ createdAt: 1 })
+        .select("threadId sender text createdAt")
+        .lean()
       : [];
     ok(res, {
       exportedAt: new Date().toISOString(),
@@ -986,13 +986,12 @@ tarotRouter.post(
         )
         .join(" ") +
       (drawnCards[drawnCards.length - 1]?.advice
-        ? ` ${
-            preferredLang === "Hindi"
-              ? "मुख्य सलाह:"
-              : preferredLang === "Hinglish"
-                ? "Khaas Salah:"
-                : "Key Advice:"
-          } ${drawnCards[drawnCards.length - 1].advice}`
+        ? ` ${preferredLang === "Hindi"
+          ? "मुख्य सलाह:"
+          : preferredLang === "Hinglish"
+            ? "Khaas Salah:"
+            : "Key Advice:"
+        } ${drawnCards[drawnCards.length - 1].advice}`
         : "");
 
     const groqOrOpenAiKey = env.GROQ_API_KEY || env.AI_API_KEY;
@@ -1029,7 +1028,7 @@ Synthesize a cohesive 2-paragraph narrative reading interpreting these cards spe
           const d = await resp.json();
           interpretation = d.choices?.[0]?.message?.content || interpretation;
         }
-      } catch {}
+      } catch { }
     }
 
     const reading = await TarotReading.create({
@@ -1149,8 +1148,8 @@ function buildChartGroundedFallback(
   const targetHouses = isCareer ? [10, 9] : isLove ? [7, 5] : isMoney ? [2, 11] : isHealth ? [1, 6] : [1, 10];
   const relevantPlanets = Array.isArray(kundli?.planets)
     ? kundli.planets
-        .filter((p: any) => targetHouses.includes(p.house))
-        .map((p: any) => `${p.id} (House ${p.house}, ${p.sign})`)
+      .filter((p: any) => targetHouses.includes(p.house))
+      .map((p: any) => `${p.id} (House ${p.house}, ${p.sign})`)
     : [];
 
   if (lang === "Hindi") {
@@ -1192,11 +1191,11 @@ function buildVedicPrompt(u: any, kundli: any, recentTarot?: any) {
     : "Not set";
   const planetsSummary = kundli?.planets?.length
     ? kundli.planets
-        .map(
-          (p: any) =>
-            `${p.id} in ${p.sign}${p.house ? ` (House ${p.house})` : ""}${p.dignity && p.dignity !== "Neutral" ? ` [${p.dignity}]` : ""}${p.retrograde ? " [Retrograde]" : ""}${p.vargottama ? " [Vargottama]" : ""}`,
-        )
-        .join(", ")
+      .map(
+        (p: any) =>
+          `${p.id} in ${p.sign}${p.house ? ` (House ${p.house})` : ""}${p.dignity && p.dignity !== "Neutral" ? ` [${p.dignity}]` : ""}${p.retrograde ? " [Retrograde]" : ""}${p.vargottama ? " [Vargottama]" : ""}`,
+      )
+      .join(", ")
     : "Not calculated yet";
 
   const yogasSummary = kundli?.yogas?.length
@@ -1581,8 +1580,8 @@ astrologersRouter.post(
         .lean();
       const kundli = shareKundli
         ? await Kundli.findOne({ userId: req.userId })
-            .select("ascendant moonSign nakshatra")
-            .lean()
+          .select("ascendant moonSign nakshatra")
+          .lean()
         : null;
       const preferredLang = u?.language || u?.prefs?.language || "English";
       const summary = kundli
@@ -1701,7 +1700,7 @@ astrologersRouter.post(
           const d = await resp.json();
           replyText = d.choices?.[0]?.message?.content || replyText;
         }
-      } catch {}
+      } catch { }
     } else if (geminiKey) {
       try {
         const resp = await fetch(
@@ -1719,7 +1718,7 @@ astrologersRouter.post(
           const d = await resp.json();
           replyText = d.candidates?.[0]?.content?.parts?.[0]?.text || replyText;
         }
-      } catch {}
+      } catch { }
     }
 
     replyMsg = await ChatMessage.create({
