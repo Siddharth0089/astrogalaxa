@@ -779,6 +779,7 @@ async function getTarotDailyQuota(userId: string) {
 tarotRouter.get(
   "/cards",
   asyncRoute(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const showAll = req.query.all === "true";
     const unfiltered = req.query.unfiltered === "true";
     const topic = typeof req.query.topic === "string" ? req.query.topic : "General";
@@ -854,6 +855,7 @@ tarotRouter.get(
 tarotRouter.get(
   "/quota",
   asyncRoute(async (req: AuthRequest, res) => {
+    res.setHeader("Cache-Control", "no-store");
     ok(res, await getTarotDailyQuota(req.userId!));
   }),
 );

@@ -117,6 +117,8 @@ export default function App() {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (screen === "reading") {
+        setCards([]);
+        setReading(null);
         setScreen("tarot");
         return true;
       }

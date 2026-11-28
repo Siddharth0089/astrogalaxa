@@ -260,20 +260,28 @@ export function TarotScreen({
 
   useEffect(() => {
     if (!authenticated || !initialLoaded.current) return;
+    let active = true;
+    if (autoRevealTimer.current) {
+      clearTimeout(autoRevealTimer.current);
+      autoRevealTimer.current = null;
+    }
     const handle = setTimeout(() => {
       apiRequest(buildDeckEndpoint(topic, question, showAllCards), undefined, true)
         .then((deckResult: { id: string }[]) => {
-          if (mounted.current && Array.isArray(deckResult)) {
+          if (active && mounted.current && Array.isArray(deckResult)) {
             setCards([]);
             setDeck(deckResult);
-            fanScrollRef.current?.scrollTo({ x: 0, animated: true });
+            fanScrollRef.current?.scrollTo({ x: 0, animated: false });
           }
         })
         .catch(() => {
           // Keep current visible deck if background filter fails
         });
     }, 320);
-    return () => clearTimeout(handle);
+    return () => {
+      active = false;
+      clearTimeout(handle);
+    };
   }, [authenticated, topic, question, showAllCards, setCards]);
 
   useEffect(() => {
@@ -298,32 +306,60 @@ export function TarotScreen({
     }
   };
 
-  const shuffleDeck = () => {
-    if (busy || loading || shuffling || deck.length === 0) return;
+  const shuffleDeck = async () => {
+    if (busy || loading || shuffling) return;
+    if (autoRevealTimer.current) {
+      clearTimeout(autoRevealTimer.current);
+      autoRevealTimer.current = null;
+    }
+    setError("");
     setCards([]);
     setShuffling(true);
 
-    Animated.sequence([
-      Animated.timing(shuffleProgress, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: nativeDriver,
-      }),
-      Animated.timing(shuffleProgress, {
-        toValue: -1,
-        duration: 240,
-        easing: Easing.inOut(Easing.sin),
-        useNativeDriver: nativeDriver,
-      }),
-      Animated.spring(shuffleProgress, {
-        toValue: 0,
-        friction: 5,
-        tension: 45,
-        useNativeDriver: nativeDriver,
-      }),
-    ]).start(() => {
-      if (mounted.current) {
+    const animPromise = new Promise<void>((resolve) => {
+      const guard = setTimeout(resolve, 650);
+      Animated.sequence([
+        Animated.timing(shuffleProgress, {
+          toValue: 1,
+          duration: 170,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: nativeDriver,
+        }),
+        Animated.timing(shuffleProgress, {
+          toValue: -1,
+          duration: 170,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: nativeDriver,
+        }),
+        Animated.timing(shuffleProgress, {
+          toValue: 0,
+          duration: 160,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: nativeDriver,
+        }),
+      ]).start(() => {
+        clearTimeout(guard);
+        resolve();
+      });
+    });
+
+    try {
+      const endpoint = `${buildDeckEndpoint(topic, question, showAllCards)}&_r=${Date.now()}`;
+      const [freshDeck, freshQuota] = await Promise.all([
+        authenticated
+          ? apiRequest(endpoint, undefined, true).catch(() => null)
+          : Promise.resolve(null),
+        authenticated
+          ? apiRequest("/tarot/quota", undefined, true).catch(() => null)
+          : Promise.resolve(null),
+        animPromise,
+      ]);
+
+      if (!mounted.current) return;
+
+      if (Array.isArray(freshDeck) && freshDeck.length > 0) {
+        setDeck(freshDeck);
+      } else {
         setDeck((prev) => {
           const copy = [...prev];
           for (let i = copy.length - 1; i > 0; i--) {
@@ -332,10 +368,13 @@ export function TarotScreen({
           }
           return copy;
         });
-        fanScrollRef.current?.scrollTo({ x: 0, animated: true });
-        setShuffling(false);
       }
-    });
+      if (freshQuota) setQuota(freshQuota as TarotQuota);
+      fanScrollRef.current?.scrollTo({ x: 0, animated: true });
+    } finally {
+      shuffleProgress.setValue(0);
+      if (mounted.current) setShuffling(false);
+    }
   };
 
   const submitReading = async (chosenIds: string[]) => {
@@ -1244,8 +1283,8 @@ export function TarotScreen({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t.shuffle}
-                  onPress={shuffleDeck}
-                  disabled={shuffling || loading || deck.length === 0}
+                  onPress={() => void shuffleDeck()}
+                  disabled={shuffling || loading}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
