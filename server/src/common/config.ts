@@ -36,7 +36,18 @@ const schema = z
     LEGAL_SUPPORT_EMAIL: z.string().default('support@astrogalaxa.com'),
     EXPO_ACCESS_TOKEN: optionalNonEmpty,
     GOOGLE_CLIENT_IDS: z.string().default(''),
-    ALLOWED_ORIGINS: z.string().default('http://localhost:8081'),
+    GOOGLE_PLAY_PACKAGE_NAME: z.string().default('com.astrogalaxa.app'),
+    GOOGLE_PLAY_SERVICE_ACCOUNT_BASE64: optionalNonEmpty,
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: optionalNonEmpty,
+    GOOGLE_PLAY_RTDN_TOKEN: optionalNonEmpty,
+    ADMOB_PUBLISHER_ID: optionalNonEmpty,
+    FIREBASE_SERVICE_ACCOUNT_BASE64: optionalNonEmpty,
+    ADMIN_EMAILS: z.string().default(''),
+    ADMIN_SERVE_UI: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    ALLOWED_ORIGINS: z.string().default('http://localhost:8081,http://localhost:5173'),
     GEMINI_API_KEY: optionalNonEmpty,
     GROQ_API_KEY: optionalNonEmpty,
     AI_API_KEY: optionalNonEmpty,

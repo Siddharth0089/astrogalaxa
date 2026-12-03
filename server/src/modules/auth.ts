@@ -45,10 +45,17 @@ const issue = async (
     onboardingComplete: user.onboardingComplete,
   };
 };
+const isAllowlistedAdminEmail = (email: string) =>
+  env.ADMIN_EMAILS.split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email.trim().toLowerCase());
+
 const publicUser = (u: any) => ({
   id: u.id,
   email: u.email,
   name: u.name,
+  role: u.role || "user",
   gender: u.gender ?? null,
   language: u.language || u.prefs?.language || "English",
   onboardingComplete: u.onboardingComplete,
@@ -176,15 +183,24 @@ authRouter.post(
       throw new AppError(400, "OTP_INVALID", "That code is incorrect");
     const consumed = await OtpChallenge.updateOne({ _id: challenge._id, codeHash: challenge.codeHash, consumedAt: null, expiresAt: { $gt: new Date() } }, { $set: { consumedAt: new Date() } });
     if (consumed.modifiedCount !== 1) throw new AppError(400, "OTP_EXPIRED", "That code has expired");
-    let user = await User.findOne({ email: email.toLowerCase() });
+    const normalizedEmail = email.toLowerCase();
+    const shouldPromoteAdmin = isAllowlistedAdminEmail(normalizedEmail);
+    let user = await User.findOne({ email: normalizedEmail });
+    if (user?.suspendedAt) {
+      throw new AppError(403, "ACCOUNT_SUSPENDED", "Your account has been suspended. Please contact support.");
+    }
     const isNew = !user;
     if (!user)
       user = await User.create({
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         emailVerified: true,
+        role: shouldPromoteAdmin ? "admin" : "user",
       });
     else {
       user.emailVerified = true;
+      if (shouldPromoteAdmin && user.role !== "admin") {
+        user.role = "admin";
+      }
       await user.save();
     }
     const tokens = await issue(user, deviceId, platform);
@@ -217,14 +233,20 @@ authRouter.post(
         "GOOGLE_INVALID",
         "Google did not verify this email",
       );
-    let user = await User.findOne({ email: payload.email.toLowerCase() });
+    const normalizedGoogleEmail = payload.email.toLowerCase();
+    const shouldPromoteAdmin = isAllowlistedAdminEmail(normalizedGoogleEmail);
+    let user = await User.findOne({ email: normalizedGoogleEmail });
+    if (user?.suspendedAt) {
+      throw new AppError(403, "ACCOUNT_SUSPENDED", "Your account has been suspended. Please contact support.");
+    }
     const isNew = !user;
     if (!user)
       user = await User.create({
-        email: payload.email.toLowerCase(),
+        email: normalizedGoogleEmail,
         emailVerified: true,
         googleId: payload.sub,
         name: payload.name,
+        role: shouldPromoteAdmin ? "admin" : "user",
       });
     else {
       if (user.googleId && user.googleId !== payload.sub)
@@ -235,6 +257,9 @@ authRouter.post(
         );
       user.googleId = payload.sub;
       user.emailVerified = true;
+      if (shouldPromoteAdmin && user.role !== "admin") {
+        user.role = "admin";
+      }
       if (!user.name && payload.name) user.name = payload.name;
       await user.save();
     }
@@ -263,7 +288,10 @@ authRouter.post(
       throw new AppError(401, "REFRESH_INVALID", "Please sign in again");
     }
     const user = await User.findById(found.userId);
-    if (!user) throw new AppError(401, "UNAUTHORIZED", "Please sign in again");
+    if (!user || user.deletedAt) throw new AppError(401, "UNAUTHORIZED", "Please sign in again");
+    if (user.suspendedAt) {
+      throw new AppError(403, "ACCOUNT_SUSPENDED", "Your account has been suspended. Please contact support.");
+    }
     ok(res, { accessToken: accessTokenFor({ id: user._id.toString(), role: user.role }, found._id.toString()), refreshToken: nextToken, user: publicUser(user), isNewUser: false, onboardingComplete: user.onboardingComplete });
   }),
 );

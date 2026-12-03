@@ -358,11 +358,13 @@ export function ReadingScreen({
   language = "English",
   onDrawAgain,
   onNavigate,
+  onCompletedChange,
 }: {
   reading: TarotReading | null;
   language?: Language;
   onDrawAgain: () => void;
   onNavigate: (s: Screen) => void;
+  onCompletedChange?: (completed: boolean) => void;
 }) {
   const copy = getCopy(language);
   const t = copy.reading;
@@ -402,6 +404,10 @@ export function ReadingScreen({
   const flippedCount = flippedMap.filter(Boolean).length;
   const totalCount = reading?.cards.length || 0;
   const allFlipped = totalCount > 0 && flippedCount === totalCount;
+
+  useEffect(() => {
+    onCompletedChange?.(allFlipped);
+  }, [allFlipped, onCompletedChange]);
 
   useEffect(() => {
     Animated.timing(readingFade, {

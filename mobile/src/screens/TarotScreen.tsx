@@ -13,8 +13,14 @@ import {
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { Button } from "../components/Button";
+import { adManager } from "../ads/AdManager";
+import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
+import { AppBannerAd } from "../ads/AppBannerAd";
+import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
+import { syncTarotRewardUnlock } from "../ads/quotaSync";
 import { Language, Screen, TarotReading } from "../types";
-import { apiRequest } from "../../session";
+import { ApiError, apiRequest } from "../../session";
+import { entitlementService, useEntitlements } from "../billing/EntitlementService";
 import { C, disclaimer } from "../theme/colors";
 import { getCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
@@ -152,6 +158,13 @@ export function TarotScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [adFree, setAdFree] = useState(getIsAdFreeUser);
+  const entitlements = useEntitlements();
+  const [creditArmedModes, setCreditArmedModes] = useState<SpreadMode[]>([]);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockMsg, setUnlockMsg] = useState("");
+  const adFreeAutoUnlockedRef = useRef<Set<SpreadMode>>(new Set());
 
   const shuffleProgress = useRef(new Animated.Value(0)).current;
   const fanScrollRef = useRef<ScrollView>(null);
@@ -175,13 +188,32 @@ export function TarotScreen({
   const activeQuota = getModeQuota(mode);
   const modeRemaining = activeQuota.remainingToday;
   const modeMax = activeQuota.maxDailyCards;
-  const maxSelectable = quota ? Math.max(0, Math.min(targetCount, modeRemaining)) : targetCount;
-  const modeExhausted = quota !== null && modeRemaining < 1;
+  const isCreditArmed = creditArmedModes.includes(mode);
+  const maxSelectable = isCreditArmed
+    ? targetCount
+    : quota
+      ? Math.max(0, Math.min(targetCount, modeRemaining))
+      : targetCount;
+  const modeExhausted =
+    !adFree && !isCreditArmed && quota !== null && modeRemaining < 1;
   const allModesExhausted =
     quota !== null &&
     getModeQuota("threeCard").remainingToday < 1 &&
     getModeQuota("daily").remainingToday < 1 &&
     getModeQuota("yesNo").remainingToday < 1;
+
+  useEffect(() => {
+    return subscribeAdFreeUser(setAdFree);
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated || !adFree || !modeExhausted) return;
+    if (adFreeAutoUnlockedRef.current.has(mode)) return;
+    adFreeAutoUnlockedRef.current.add(mode);
+    void syncTarotRewardUnlock(mode).then((synced) => {
+      if (synced) void refreshQuota();
+    });
+  }, [authenticated, adFree, modeExhausted, mode]);
 
   const otherAvailableModes = (["threeCard", "daily", "yesNo"] as const).filter(
     (m) => {
@@ -397,11 +429,16 @@ export function TarotScreen({
           mode,
           question: question.trim() || undefined,
           orientations,
+          ...(isCreditArmed ? { useCredit: true } : {}),
         },
         true,
         "POST",
       );
       if (mounted.current) {
+        if (isCreditArmed) {
+          setCreditArmedModes((prev) => prev.filter((item) => item !== mode));
+          void entitlementService.refresh();
+        }
         setQuota((prev) => {
           if (!prev?.byMode) return prev;
           const prevMode = prev.byMode[mode];
@@ -425,10 +462,17 @@ export function TarotScreen({
       }
     } catch (e) {
       if (mounted.current) {
-        setError(
-          e instanceof Error ? e.message : "Could not save your reading.",
-        );
+        if (e instanceof ApiError && (e.status === 429 || e.status === 402)) {
+          setCreditArmedModes((prev) => prev.filter((item) => item !== mode));
+          setUnlockMsg(e.message);
+          setUnlockOpen(true);
+        } else {
+          setError(
+            e instanceof Error ? e.message : "Could not save your reading.",
+          );
+        }
         void refreshQuota();
+        void entitlementService.refresh();
       }
     } finally {
       if (mounted.current) setBusy(false);
@@ -471,11 +515,45 @@ export function TarotScreen({
           },
         ];
 
+  const handleUnlockBonusSpread = async () => {
+    if (unlockBusy) return;
+    setUnlockBusy(true);
+    setUnlockMsg("");
+    await adManager.showRewardedAd({
+      onRewardEarned: async () => {
+        const synced = await syncTarotRewardUnlock(mode);
+        if (synced) {
+          await refreshQuota();
+        }
+        setUnlockBusy(false);
+        if (synced) {
+          setUnlockOpen(false);
+        } else {
+          setUnlockMsg("Could not sync bonus spread right now. Please try again.");
+        }
+      },
+      onAdDismissedWithoutReward: () => {
+        setUnlockBusy(false);
+        setUnlockMsg(
+          "Please finish watching the video to unlock your bonus Tarot spread.",
+        );
+      },
+      onAdUnavailable: (reason) => {
+        setUnlockBusy(false);
+        setUnlockMsg(
+          reason || "No video available right now, please try again shortly",
+        );
+      },
+    });
+  };
+
   return (
-    <ScrollView
-      contentContainerStyle={[s.page, { paddingTop: 22, paddingBottom: 112, gap: 16 }]}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[s.page, { paddingTop: 22, paddingBottom: 112, gap: 16 }]}
+        showsVerticalScrollIndicator={false}
+      >
       {/* Sacred Editorial Header (No App Bar or Back Button) */}
       <View
         style={{
@@ -828,6 +906,30 @@ export function TarotScreen({
               <Text style={[s.sub, { color: "#EAE3D2", lineHeight: 20 }]}>
                 {allModesExhausted ? t.exhaustedBody : t.modeDoneBody}
               </Text>
+              {!adFree && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Watch video to unlock bonus tarot spread"
+                  onPress={() => {
+                    setUnlockMsg("");
+                    setUnlockOpen(true);
+                  }}
+                  style={{
+                    minHeight: 46,
+                    borderRadius: 14,
+                    backgroundColor: C.gold,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingHorizontal: 14,
+                  }}
+                >
+                  <Text style={{ color: C.onGold, fontWeight: "700", fontSize: 13.5 }}>
+                    {entitlements.creditsBalance > 0
+                      ? `✦ Unlock ${t.modes[mode].label} (Video or 1 Credit)`
+                      : `✦ Watch Video or Unlock Extra ${t.modes[mode].label}`}
+                  </Text>
+                </Pressable>
+              )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
                 {otherAvailableModes.map((alt) => (
                   <Pressable
@@ -1431,6 +1533,37 @@ export function TarotScreen({
       )}
 
       <Text style={s.disclaimer}>{disclaimer}</Text>
-    </ScrollView>
+      </ScrollView>
+
+      {viewJournal && <AppBannerAd bottomSpacing={86} />}
+
+      <RewardedUnlockModal
+        visible={unlockOpen}
+        title={`Unlock Bonus ${t.modes[mode].label}`}
+        description={`You have reached today's free limit for ${t.modes[mode].label}. Watch a short video for +1 free reading or use 1 Cosmic Credit immediately.`}
+        primaryLabel="Watch Short Video for +1 Free"
+        dismissLabel="Maybe Later"
+        loading={unlockBusy}
+        statusMessage={unlockMsg}
+        onConfirm={() => void handleUnlockBonusSpread()}
+        onUseCredit={() => {
+          setCreditArmedModes((prev) =>
+            prev.includes(mode) ? prev : [...prev, mode],
+          );
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+          setError("");
+        }}
+        onOpenStore={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+          onNavigate("store");
+        }}
+        onDismiss={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+        }}
+      />
+    </View>
   );
 }

@@ -5,6 +5,7 @@ import { ZodiacBadge, ZodiacIcon } from "../components/ZodiacBadge";
 import { Horoscope, Language, NameSign, PanchangData, Screen } from "../types";
 import { apiRequest } from "../../session";
 import { C, disclaimer } from "../theme/colors";
+import { AppBannerAd } from "../ads/AppBannerAd";
 import { PANCHANG_GUIDE } from "../theme/astroGuide";
 import { getCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
@@ -50,10 +51,12 @@ export function HomeScreen({
   }, [token]);
 
   return (
-    <ScrollView
-      contentContainerStyle={[s.page, { paddingBottom: 100, gap: 18 }]}
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[s.page, { paddingBottom: 100, gap: 18 }]}
+        showsVerticalScrollIndicator={false}
+      >
       {/* Top Greeting & Modern Celestial Profile Button */}
       <View style={s.homeTop}>
         <View style={{ flex: 1, paddingRight: 12 }}>
@@ -553,9 +556,11 @@ export function HomeScreen({
         </View>
       )}
 
-      <Text style={[s.disclaimer, { textAlign: "center", marginTop: 2 }]}>
-        {disclaimer}
-      </Text>
-    </ScrollView>
+        <Text style={[s.disclaimer, { textAlign: "center", marginTop: 2 }]}>
+          {disclaimer}
+        </Text>
+      </ScrollView>
+      <AppBannerAd bottomSpacing={86} />
+    </View>
   );
 }

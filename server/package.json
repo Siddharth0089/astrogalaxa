@@ -12,6 +12,7 @@
     "check:db": "node scripts/check-database.mjs",
     "check:db-write": "node scripts/check-database-write.mjs",
     "init:db": "npm run build && node scripts/initialize-database.mjs",
+    "make:admin": "npm run build && node scripts/make-admin.mjs",
     "seed:tarot": "tsx src/seeds/tarot.ts"
   },
   "dependencies": {

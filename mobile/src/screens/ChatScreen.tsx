@@ -10,7 +10,12 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { apiRequest } from "../../session";
+import { ApiError, apiRequest } from "../../session";
+import { adManager } from "../ads/AdManager";
+import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
+import { FeatureQuotaSnapshot, quotaManager } from "../ads/QuotaManager";
+import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
+import { entitlementService } from "../billing/EntitlementService";
 import { C, disclaimer } from "../theme/colors";
 import { formatTitleCase, getCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
@@ -116,6 +121,7 @@ export function ChatScreen({
   nameSign,
   sunSign,
   authenticated = false,
+  userScope = "default",
 }: {
   onNavigate: (s: Screen) => void;
   name?: string;
@@ -124,10 +130,12 @@ export function ChatScreen({
   nameSign?: NameSign | null;
   sunSign?: string | null;
   authenticated?: boolean;
+  userScope?: string;
 }) {
   const t = getCopy(language);
   const ui = CHAT_LABELS[language] || CHAT_LABELS.English;
   const listRef = useRef<FlatList<ChatEntry>>(null);
+  const pendingQuestionRef = useRef<string | null>(null);
 
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -136,6 +144,20 @@ export function ChatScreen({
   const [messages, setMessages] = useState<ChatEntry[]>([
     { id: "welcome", who: "ai", text: t.chatWelcome(name) },
   ]);
+  const [adFree, setAdFree] = useState(getIsAdFreeUser);
+  const [aiQuota, setAiQuota] = useState<FeatureQuotaSnapshot | null>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockMsg, setUnlockMsg] = useState("");
+
+  useEffect(() => {
+    const unsub = subscribeAdFreeUser((next) => {
+      setAdFree(next);
+      void quotaManager.getSnapshot("ai_question", userScope).then(setAiQuota);
+    });
+    void quotaManager.getSnapshot("ai_question", userScope).then(setAiQuota);
+    return unsub;
+  }, [userScope]);
 
   // Restore latest AI consultation history when returning to ChatScreen
   useEffect(() => {
@@ -199,9 +221,24 @@ export function ChatScreen({
     setMessages([{ id: "welcome", who: "ai", text: getCopy(language).chatWelcome(name) }]);
   };
 
-  const sendMessage = async (overrideText?: string) => {
+  const sendMessage = async (
+    overrideText?: string,
+    bypassQuotaCheck = false,
+    useWalletCredit = false,
+  ) => {
     const userText = (overrideText ?? text).trim();
     if (!userText || busy) return;
+
+    if (!bypassQuotaCheck && !useWalletCredit) {
+      const allowed = await quotaManager.canConsume("ai_question", userScope);
+      if (!allowed) {
+        pendingQuestionRef.current = userText;
+        setUnlockMsg("");
+        setUnlockOpen(true);
+        return;
+      }
+    }
+
     if (!overrideText) setText("");
     setBusy(true);
 
@@ -221,10 +258,20 @@ export function ChatScreen({
     try {
       const response = await apiRequest(
         "/chat/ai",
-        { text: userText, threadId },
+        {
+          text: userText,
+          threadId,
+          ...(useWalletCredit ? { useCredit: true } : {}),
+        },
         true,
         "POST",
       );
+      if (useWalletCredit) {
+        void entitlementService.refresh();
+      } else {
+        const nextQuota = await quotaManager.consumeCredit("ai_question", userScope);
+        setAiQuota(nextQuota);
+      }
       if (response?.threadId) setThreadId(response.threadId);
       const reply =
         response?.text ||
@@ -234,12 +281,20 @@ export function ChatScreen({
         { id: `ai-${Date.now()}`, who: "ai", text: reply },
       ]);
     } catch (err: unknown) {
-      const errorMsg =
-        err instanceof Error && err.message ? err.message : ui.offlineFallback;
-      setMessages((prev) => [
-        ...prev.slice(0, -1),
-        { id: `err-${Date.now()}`, who: "ai", text: errorMsg },
-      ]);
+      if (err instanceof ApiError && (err.status === 429 || err.status === 402)) {
+        pendingQuestionRef.current = userText;
+        setMessages((prev) => prev.slice(0, -2));
+        setUnlockMsg(err.message);
+        setUnlockOpen(true);
+        void entitlementService.refresh();
+      } else {
+        const errorMsg =
+          err instanceof Error && err.message ? err.message : ui.offlineFallback;
+        setMessages((prev) => [
+          ...prev.slice(0, -1),
+          { id: `err-${Date.now()}`, who: "ai", text: errorMsg },
+        ]);
+      }
     } finally {
       setBusy(false);
     }
@@ -396,6 +451,35 @@ export function ChatScreen({
               ● {ui.statusBadge}
             </Text>
           </View>
+
+          {!adFree && aiQuota && (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text
+                style={{
+                  color: aiQuota.remainingToday > 0 ? "#F6E7B8" : "#FFB4AB",
+                  fontSize: 11,
+                  fontWeight: "600",
+                }}
+              >
+                {aiQuota.remainingToday > 0
+                  ? `${aiQuota.remainingToday} free AI question${aiQuota.remainingToday === 1 ? "" : "s"} left today`
+                  : "Free daily AI questions used · Watch video for +1"}
+              </Text>
+              {aiQuota.remainingToday <= 0 && (
+                <Pressable
+                  onPress={() => {
+                    pendingQuestionRef.current = text.trim() || null;
+                    setUnlockMsg("");
+                    setUnlockOpen(true);
+                  }}
+                >
+                  <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>
+                    Unlock +1
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
 
           {chartPills.length > 0 ? (
             <ScrollView
@@ -621,6 +705,70 @@ export function ChatScreen({
           </Text>
         </View>
       </View>
+
+      <RewardedUnlockModal
+        visible={unlockOpen}
+        title="Unlock Extra AI Question"
+        description="You have reached today's free AI Pandit questions. Watch a short video for +1 free question or use 1 Cosmic Credit immediately."
+        primaryLabel="Watch Short Video for +1 Free"
+        dismissLabel="Maybe Later"
+        loading={unlockBusy}
+        statusMessage={unlockMsg}
+        onConfirm={() => {
+          if (unlockBusy) return;
+          setUnlockBusy(true);
+          setUnlockMsg("");
+          void adManager.showRewardedAd({
+            onRewardEarned: async () => {
+              const updated = await quotaManager.grantBonusCredit(
+                "ai_question",
+                1,
+                userScope,
+              );
+              setAiQuota(updated);
+              setUnlockBusy(false);
+              setUnlockOpen(false);
+              const queued = pendingQuestionRef.current;
+              pendingQuestionRef.current = null;
+              if (queued) {
+                if (queued === text.trim()) setText("");
+                void sendMessage(queued, true);
+              }
+            },
+            onAdDismissedWithoutReward: () => {
+              setUnlockBusy(false);
+              setUnlockMsg(
+                "Please finish watching the video to unlock +1 AI question.",
+              );
+            },
+            onAdUnavailable: (reason) => {
+              setUnlockBusy(false);
+              setUnlockMsg(
+                reason || "No video available right now, please try again shortly",
+              );
+            },
+          });
+        }}
+        onUseCredit={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+          const queued = pendingQuestionRef.current;
+          pendingQuestionRef.current = null;
+          if (queued) {
+            if (queued === text.trim()) setText("");
+            void sendMessage(queued, true, true);
+          }
+        }}
+        onOpenStore={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+          onNavigate("store");
+        }}
+        onDismiss={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

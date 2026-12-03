@@ -13,6 +13,14 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { CormorantGaramond_700Bold } from "@expo-google-fonts/cormorant-garamond";
 import { registerForPushNotificationsAsync } from "./src/utils/pushNotifications";
+import { adManager } from "./src/ads/AdManager";
+import { installQuotaBackendSync } from "./src/ads/quotaSync";
+import { billingManager } from "./src/billing/BillingManager";
+import {
+  installEntitlementBackendSync,
+  syncMonetizationRuntimeConfig,
+} from "./src/billing/billingSync";
+import { entitlementService } from "./src/billing/EntitlementService";
 
 import {
   apiRequest,
@@ -51,6 +59,7 @@ import { LiveScreen } from "./src/screens/LiveScreen";
 import { TarotScreen } from "./src/screens/TarotScreen";
 import { ReadingScreen } from "./src/screens/ReadingScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { StoreScreen } from "./src/screens/StoreScreen";
 
 async function request(
   path: string,
@@ -97,29 +106,59 @@ export default function App() {
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const codeInput = useRef<TextInput>(null);
   const pushTokenRef = useRef<string | null>(null);
+  const readingCompletedRef = useRef(false);
+  const kundliViewedRef = useRef(false);
+  const lastNonStoreScreenRef = useRef<Screen>("home");
 
   const secondsLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
-  // Register device push notifications automatically once authenticated
+  useEffect(() => {
+    installQuotaBackendSync();
+    installEntitlementBackendSync();
+    void syncMonetizationRuntimeConfig();
+    void adManager.initialize();
+  }, []);
+
+  useEffect(() => {
+    if (screen === "kundli" && Boolean(kundli) && !kundliLoading) {
+      kundliViewedRef.current = true;
+    }
+  }, [screen, kundli, kundliLoading]);
+
+  // Register push notifications and hydrate billing/entitlements once authenticated
   useEffect(() => {
     if (!token) return;
     let active = true;
+    const scope = email || "default";
+    void entitlementService.hydrate(scope).then(() => {
+      if (active) return entitlementService.refresh(scope);
+    });
+    void billingManager.initialize({ userId: scope });
     void registerForPushNotificationsAsync().then((registeredToken) => {
       if (active && registeredToken) pushTokenRef.current = registeredToken;
     });
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, email]);
 
   // Handle Android / phone hardware & gesture Back button inside the app
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (screen === "reading") {
+        const wasCompleted = readingCompletedRef.current && !reading?.fromJournal;
+        readingCompletedRef.current = false;
         setCards([]);
         setReading(null);
         setScreen("tarot");
+        if (wasCompleted) {
+          void adManager.maybeShowInterstitialAfterCompletion("tarot_reading");
+        }
+        return true;
+      }
+      if (screen === "store") {
+        setScreen(lastNonStoreScreenRef.current || "home");
         return true;
       }
       if (screen === "live") {
@@ -140,13 +179,17 @@ export default function App() {
         screen === "tarot" ||
         screen === "profile"
       ) {
+        if (screen === "kundli" && kundliViewedRef.current) {
+          kundliViewedRef.current = false;
+          void adManager.maybeShowInterstitialAfterCompletion("chart_report");
+        }
         setScreen("home");
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [screen]);
+  }, [screen, reading]);
 
   useEffect(() => {
     let active = true;
@@ -301,7 +344,21 @@ export default function App() {
     };
   }, [screen, birth.place, selectedPlace]);
 
-  const go = (x: Screen) => setScreen(x);
+  const go = (x: Screen) => {
+    if (x === "store" && screen !== "store") {
+      lastNonStoreScreenRef.current = screen;
+    }
+    if (
+      screen === "kundli" &&
+      x !== "kundli" &&
+      (x === "home" || x === "tarot" || x === "profile") &&
+      kundliViewedRef.current
+    ) {
+      kundliViewedRef.current = false;
+      void adManager.maybeShowInterstitialAfterCompletion("chart_report");
+    }
+    setScreen(x);
+  };
 
   const login = async () => {
     if (!/^\S+@\S+\.\S+$/.test(email))
@@ -482,6 +539,8 @@ export default function App() {
         ).catch(() => {});
         pushTokenRef.current = null;
       }
+      await entitlementService.clear(email || "default");
+      billingManager.setUserScope(null);
       await logoutSession();
       setToken(undefined);
       setKundli(null);
@@ -519,6 +578,8 @@ export default function App() {
         "Please try again later or contact support.",
       );
     }
+    await entitlementService.clear(email || "default");
+    billingManager.setUserScope(null);
     let cleared = true;
     try {
       await clearSession();
@@ -667,6 +728,7 @@ export default function App() {
         kundliLoading={kundliLoading}
         kundliError={kundliError}
         token={token}
+        userScope={email || "default"}
         onRetry={() => setKundliRetry((x) => x + 1)}
         onNavigate={go}
       />
@@ -681,6 +743,7 @@ export default function App() {
         nameSign={nameSign}
         sunSign={sunSign}
         authenticated={Boolean(token)}
+        userScope={email || "default"}
       />
     );
   else if (screen === "live")
@@ -695,6 +758,7 @@ export default function App() {
         language={language}
         authenticated={Boolean(token)}
         onReading={(value) => {
+          readingCompletedRef.current = false;
           setReading(value);
           go("reading");
         }}
@@ -706,12 +770,32 @@ export default function App() {
       <ReadingScreen
         reading={reading}
         language={language}
+        onCompletedChange={(done) => {
+          readingCompletedRef.current = done;
+        }}
         onDrawAgain={() => {
+          const wasCompleted =
+            readingCompletedRef.current && !reading?.fromJournal;
+          readingCompletedRef.current = false;
           setCards([]);
           setReading(null);
           go("tarot");
+          if (wasCompleted) {
+            void adManager.maybeShowInterstitialAfterCompletion(
+              "tarot_reading",
+            );
+          }
         }}
         onNavigate={go}
+      />
+    );
+  else if (screen === "store")
+    body = (
+      <StoreScreen
+        authenticated={Boolean(token)}
+        userScope={email || "default"}
+        onBack={() => go(lastNonStoreScreenRef.current || "profile")}
+        onLoginRequired={() => go("login")}
       />
     );
   else
@@ -719,6 +803,7 @@ export default function App() {
       <ProfileScreen
         authenticated={Boolean(token)}
         onBack={() => go("home")}
+        onOpenStore={() => go("store")}
         logout={logout}
         deleteAccount={deleteAccount}
         onSaved={(profile) => {
@@ -787,6 +872,7 @@ export default function App() {
                       "live",
                       "tarot",
                       "reading",
+                      "store",
                       "profile",
                     ] as Screen[]
                   ).map((x) => (

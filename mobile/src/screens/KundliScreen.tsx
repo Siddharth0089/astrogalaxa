@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { adManager } from "../ads/AdManager";
 import { Button } from "../components/Button";
 import { ChartStyleMode, ChartVariant, LagnaChart } from "../components/LagnaChart";
 import { PlanetsTable } from "../components/PlanetsTable";
@@ -65,6 +66,7 @@ export function KundliScreen({
   kundliLoading,
   kundliError,
   token,
+  userScope = "default",
   onRetry,
   onNavigate,
 }: {
@@ -75,6 +77,7 @@ export function KundliScreen({
   kundliLoading: boolean;
   kundliError: string;
   token?: string;
+  userScope?: string;
   onRetry: () => void;
   onNavigate: (s: Screen) => void;
 }) {
@@ -84,6 +87,7 @@ export function KundliScreen({
   const [chartStyle, setChartStyle] = useState<ChartStyleMode>("north");
   const [showChartGuide, setShowChartGuide] = useState(false);
   const [showAvakhadaGuide, setShowAvakhadaGuide] = useState(false);
+  const matchHasReportRef = useRef(false);
 
   const displayName = formatTitleCase(name) || "Your";
 
@@ -196,7 +200,15 @@ export function KundliScreen({
               key={x}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              onPress={() => setTab(x)}
+              onPress={() => {
+                if (tab === "Match" && x !== "Match" && matchHasReportRef.current) {
+                  matchHasReportRef.current = false;
+                  void adManager.maybeShowInterstitialAfterCompletion(
+                    "compatibility_report",
+                  );
+                }
+                setTab(x);
+              }}
               style={{
                 flex: 1,
                 alignItems: "center",
@@ -592,7 +604,20 @@ export function KundliScreen({
       ) : tab === "Planets" ? (
         <PlanetsTable planets={kundli.planets} language={language} />
       ) : tab === "Match" ? (
-        <GunMilanMatch language={language} />
+        <GunMilanMatch
+          language={language}
+          userScope={userScope}
+          onReportStateChange={(hasResult) => {
+            matchHasReportRef.current = hasResult;
+          }}
+          onReportExited={() => {
+            matchHasReportRef.current = false;
+            void adManager.maybeShowInterstitialAfterCompletion(
+              "compatibility_report",
+            );
+          }}
+          onOpenStore={() => onNavigate("store")}
+        />
       ) : tab === "Insights" ? (
         <View style={{ gap: 16 }}>
           {/* 1. Live Transits (Gochar) & Shani Sade Sati */}

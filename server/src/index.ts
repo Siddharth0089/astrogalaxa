@@ -1,6 +1,9 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import dns from 'node:dns';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -16,7 +19,15 @@ import { errorHandler, ok } from './common/http.js';
 import { Astrologer, ChatMessage, ChatThread, Session } from './models.js';
 import { starterAstrologers } from './seeds/astrologers.js';
 import { authRouter } from './modules/auth.js';
+import { adminRouter } from './modules/admin.js';
+import {
+  registerAdminEventEmitter,
+  registerSocketMetricsReader,
+  telemetryMiddleware,
+} from './modules/admin-telemetry.js';
+import { billingRouter } from './modules/billing.js';
 import { cronRouter, startDailyNotificationScheduler } from './modules/notifications.js';
+import { monetizationRouter } from './modules/monetization.js';
 import {
   attachSocketIoRedisAdapter,
   closeRedisConnections,
@@ -50,7 +61,20 @@ app.use(
     serializers: { req: (req: { id?: string; method?: string }) => ({ id: req.id, method: req.method }) },
   }),
 );
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'http:', 'https:'],
+      },
+    },
+  }),
+);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -80,6 +104,8 @@ app.use(
   }),
 );
 
+app.use(telemetryMiddleware);
+
 const healthHandler = (_req: express.Request, res: express.Response) =>
   ok(res, { status: 'ok', env: env.NODE_ENV });
 const readyHandler = (_req: express.Request, res: express.Response) =>
@@ -102,7 +128,35 @@ api.use('/tarot', tarotRouter);
 api.use('/chat', chatRouter);
 api.use('/astrologers', astrologersRouter);
 api.use('/cron', cronRouter);
+api.use('/billing', billingRouter);
+api.use('/monetization', monetizationRouter);
+api.use('/admin', adminRouter);
 app.use('/api/v1', api);
+app.use('/api/billing', billingRouter);
+
+const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+const adminStaticCandidates = [
+  path.resolve(moduleDir, '../public/admin'),
+  path.resolve(moduleDir, '../../admin/dist'),
+  path.resolve(process.cwd(), 'public/admin'),
+  path.resolve(process.cwd(), '../admin/dist'),
+];
+const adminStaticDir = env.ADMIN_SERVE_UI
+  ? adminStaticCandidates.find((dir) => fs.existsSync(path.join(dir, 'index.html')))
+  : undefined;
+
+if (adminStaticDir) {
+  app.get('/admin', (req, res, next) => {
+    if (!req.originalUrl.split('?')[0].endsWith('/')) {
+      return res.redirect(302, '/admin/');
+    }
+    next();
+  });
+  app.use('/admin', express.static(adminStaticDir, { index: 'index.html' }));
+  app.get('/admin/*', (_req, res) => {
+    res.sendFile(path.join(adminStaticDir, 'index.html'));
+  });
+}
 
 app.use(
   '/docs',
@@ -170,6 +224,10 @@ io.use(async (socket, next) => {
 });
 
 io.on('connection', (socket) => {
+  if (socket.data.role === 'admin') {
+    void socket.join('admin:monitor');
+  }
+
   socket.on('join_thread', async (threadId: string) => {
     if (typeof threadId !== 'string' || !/^[a-f\d]{24}$/i.test(threadId)) return;
     const thread = await ChatThread.findOne({
@@ -214,6 +272,26 @@ io.on('connection', (socket) => {
 
 registerThreadMessageEmitter((threadId, payload) => {
   io.to(`thread:${threadId}`).emit('message', payload);
+});
+
+registerAdminEventEmitter((event) => {
+  io.to('admin:monitor').emit('admin_event', event);
+});
+
+registerSocketMetricsReader(() => {
+  let adminClients = 0;
+  let activeThreadRooms = 0;
+  for (const [, s] of io.of('/').sockets) {
+    if (s.data?.role === 'admin') adminClients += 1;
+  }
+  for (const roomName of io.of('/').adapter.rooms.keys()) {
+    if (roomName.startsWith('thread:')) activeThreadRooms += 1;
+  }
+  return {
+    connectedClients: io.of('/').sockets.size,
+    adminClients,
+    activeThreadRooms,
+  };
 });
 
 async function start() {

@@ -5,6 +5,9 @@ import { Field } from "../components/Field";
 import { LegalModal, LegalTab } from "../components/LegalModal";
 import { Gender, Language, UserProfile } from "../types";
 import { apiRequest } from "../../session";
+import { adManager } from "../ads/AdManager";
+import { billingManager, useBillingState } from "../billing/BillingManager";
+import { useEntitlements } from "../billing/EntitlementService";
 import {
   registerForPushNotificationsAsync,
   triggerLocalTestNotificationAsync,
@@ -15,6 +18,7 @@ import { s } from "../theme/styles";
 export function ProfileScreen({
   authenticated,
   onBack,
+  onOpenStore,
   logout,
   deleteAccount,
   onSaved,
@@ -22,11 +26,14 @@ export function ProfileScreen({
 }: {
   authenticated: boolean;
   onBack: () => void;
+  onOpenStore: () => void;
   logout: () => void;
   deleteAccount: () => void;
   onSaved: (profile: UserProfile) => void;
   onEditBirth: (profile: UserProfile) => void;
 }) {
+  const entitlements = useEntitlements();
+  const billing = useBillingState();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [name, setName] = useState("");
   const [gender, setGender] = useState<Gender>("male");
@@ -47,6 +54,17 @@ export function ProfileScreen({
   const [legalTab, setLegalTab] = useState<LegalTab>("privacy");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(
+    () => adManager.getConsentState().privacyOptionsRequired,
+  );
+
+  useEffect(() => {
+    return adManager.subscribeState(() => {
+      setPrivacyOptionsRequired(
+        adManager.getConsentState().privacyOptionsRequired,
+      );
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -318,6 +336,51 @@ export function ProfileScreen({
         variant="glass"
       />
       <View style={s.card}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text style={s.tileTitle}>Cosmic Pass & Credits</Text>
+          <Text style={{ color: C.gold, fontWeight: "700", fontSize: 13 }}>
+            {entitlements.isPremium
+              ? "✦ Ad-Free Active"
+              : `${entitlements.creditsBalance} Credits`}
+          </Text>
+        </View>
+        <Text style={s.helper}>
+          {entitlements.isPremium
+            ? `Your ${entitlements.premiumBasePlanId === "annual" ? "Annual" : "Monthly"} Cosmic Pass is active with ${entitlements.creditsBalance} stored credits.`
+            : "Unlock Cosmic Pass to remove ads or pick flexible Credits and detailed Vedic reports."}
+        </Text>
+        {!!billing.statusMessage && (
+          <Text style={{ color: "#F6E7B8", fontSize: 12.5, lineHeight: 18 }}>
+            {billing.statusMessage}
+          </Text>
+        )}
+        <Button
+          label={entitlements.isPremium ? "View Cosmic Store" : "Get Cosmic Pass / Credits"}
+          onPress={onOpenStore}
+        />
+        <Button
+          label={billing.restoring ? "Restoring Purchases…" : "Restore Purchases"}
+          variant="glass"
+          disabled={billing.restoring}
+          onPress={() => void billingManager.syncPurchases({ silent: false })}
+        />
+        {entitlements.isPremium && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void billingManager.openManageSubscriptions()}
+            style={{ alignSelf: "flex-start", paddingTop: 2 }}
+          >
+            <Text style={s.link}>Manage Subscription in Google Play →</Text>
+          </Pressable>
+        )}
+      </View>
+      <View style={s.card}>
         <Text style={s.tileTitle}>Notification preferences</Text>
         <Text style={s.helper}>
           Preferences are saved, and daily notifications trigger based on your timezone.
@@ -426,6 +489,15 @@ export function ProfileScreen({
         >
           <Text style={s.link}>Privacy Policy</Text>
         </Pressable>
+        {privacyOptionsRequired && (
+          <Pressable
+            onPress={() => {
+              void adManager.openPrivacyOptions();
+            }}
+          >
+            <Text style={s.link}>Ad Privacy</Text>
+          </Pressable>
+        )}
       </View>
       <Button label="Log out" onPress={logout} variant="glass" />
       <Button

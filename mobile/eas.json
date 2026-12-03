@@ -13,13 +13,15 @@
       "distribution": "internal",
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.astrogalaxa.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://staging-api.astrogalaxa.com/api/v1",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_IDS": "true"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.astrogalaxa.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://api.astrogalaxa.com/api/v1",
+        "EXPO_PUBLIC_ADMOB_USE_TEST_IDS": "false"
       }
     }
   },

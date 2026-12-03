@@ -10,10 +10,13 @@ import { sendExpoPushMessages } from "./notifications.js";
 import {
   Astrologer,
   AstrologerSubscription,
+  BillingTransaction,
   ChatMessage,
   ChatThread,
+  CreditLedger,
   DailyHoroscope,
   Kundli,
+  MonetizationEvent,
   TarotCard,
   TarotReading,
   User,
@@ -21,6 +24,12 @@ import {
   OtpChallenge,
   DeviceToken,
 } from "../models.js";
+import {
+  consumeWalletCreditAtomic,
+  getUserTodayKey,
+  isUserPremiumActive,
+} from "./billing.js";
+import { getRuntimeConfig, recordMonetizationEvent } from "./monetization.js";
 import {
   AppError,
   asyncRoute,
@@ -227,6 +236,69 @@ usersRouter.post(
     ok(res, { sent: result.sent });
   }),
 );
+usersRouter.post(
+  "/me/ad-reward",
+  asyncRoute(async (req: AuthRequest, res) => {
+    const body = z
+      .object({
+        target: z.enum(["tarot_spread", "compatibility_check", "ai_question"]),
+        mode: z.enum(["threeCard", "daily", "yesNo"]).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const u = await User.findById(req.userId);
+    if (!u) throw new AppError(404, "USER_NOT_FOUND", "User not found");
+    const rawTz = u.prefs?.timezone || u.birth?.timezone || "UTC";
+    const zone = DateTime.now().setZone(rawTz).isValid ? rawTz : "UTC";
+    const todayKey = DateTime.now().setZone(zone).toFormat("yyyy-LL-dd");
+
+    const current =
+      u.adBonus && u.adBonus.date === todayKey
+        ? {
+            date: todayKey,
+            tarotThreeCard: u.adBonus.tarotThreeCard || 0,
+            tarotDaily: u.adBonus.tarotDaily || 0,
+            tarotYesNo: u.adBonus.tarotYesNo || 0,
+            matchChecks: u.adBonus.matchChecks || 0,
+            aiQuestions: u.adBonus.aiQuestions || 0,
+          }
+        : {
+            date: todayKey,
+            tarotThreeCard: 0,
+            tarotDaily: 0,
+            tarotYesNo: 0,
+            matchChecks: 0,
+            aiQuestions: 0,
+          };
+
+    if (body.target === "tarot_spread") {
+      const m = body.mode || "threeCard";
+      if (m === "daily") current.tarotDaily += 1;
+      else if (m === "yesNo") current.tarotYesNo += 1;
+      else current.tarotThreeCard += 3;
+    } else if (body.target === "compatibility_check") {
+      current.matchChecks += 1;
+    } else {
+      current.aiQuestions += 1;
+    }
+
+    u.adBonus = current;
+    await u.save();
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "ad_reward_earned",
+      format: "rewarded",
+      feature:
+        body.target === "tarot_spread"
+          ? "tarot"
+          : body.target === "compatibility_check"
+            ? "match"
+            : "ai_chat",
+      mode: body.mode,
+    });
+    ok(res, { granted: true, adBonus: current });
+  }),
+);
 usersRouter.get(
   "/me/export",
   asyncRoute(async (req: AuthRequest, res) => {
@@ -294,6 +366,18 @@ usersRouter.delete(
           { session: transaction },
         );
         await AstrologerSubscription.deleteMany(
+          { userId: user._id },
+          { session: transaction },
+        );
+        await BillingTransaction.deleteMany(
+          { userId: user._id },
+          { session: transaction },
+        );
+        await CreditLedger.deleteMany(
+          { userId: user._id },
+          { session: transaction },
+        );
+        await MonetizationEvent.deleteMany(
           { userId: user._id },
           { session: transaction },
         );
@@ -406,10 +490,49 @@ kundliRouter.post(
       .object({
         partnerName: z.string().trim().min(1).max(100),
         partner: birthSchema,
+        useCredit: z.boolean().optional(),
       })
       .strict()
       .parse(req.body);
+    const cfg = await getRuntimeConfig();
+    const { todayKey } = getUserTodayKey(u);
+    const sameDayBonus = u.adBonus?.date === todayKey ? u.adBonus.matchChecks || 0 : 0;
+    const freeMatchLimit = cfg.freeMatchDaily + Math.max(0, sameDayBonus);
+    const usedMatches = u.dailyMatchUsed?.date === todayKey ? u.dailyMatchUsed.count || 0 : 0;
+
+    if (!isUserPremiumActive(u) && usedMatches >= freeMatchLimit) {
+      if (body.useCredit) {
+        await consumeWalletCreditAtomic(req.userId!, 1, {
+          feature: "match",
+          reason: "Gun Milan compatibility check",
+        });
+      } else {
+        await recordMonetizationEvent({
+          userId: req.userId,
+          eventType: "paywall_hit",
+          feature: "match",
+        });
+        throw new AppError(
+          429,
+          "MATCH_DAILY_LIMIT",
+          "Free daily compatibility checks used. Watch a video, use 1 credit, or upgrade to Premium.",
+        );
+      }
+    } else if (!isUserPremiumActive(u)) {
+      await User.findByIdAndUpdate(req.userId, {
+        $set: {
+          dailyMatchUsed: { date: todayKey, count: usedMatches + 1 },
+        },
+      });
+    }
+
     const result = computeMatch(u.birth, body.partner, u.gender);
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "match_check",
+      feature: "match",
+      meta: { totalScore: result.totalScore, usedCredit: Boolean(body.useCredit) },
+    });
     ok(res, {
       partnerName: body.partnerName,
       ...result,
@@ -556,8 +679,6 @@ publicRouter.get(
 );
 export const tarotRouter = Router();
 tarotRouter.use(requireAuth);
-
-const MAX_DAILY_TAROT_CARDS = 3;
 
 const TOPIC_KEYWORDS: Record<string, string[]> = {
   Career: [
@@ -735,11 +856,13 @@ function getCardTopicInsight(
 
 async function getTarotDailyQuota(userId: string) {
   const u = await User.findById(userId)
-    .select("prefs.timezone birth.timezone")
+    .select("prefs.timezone birth.timezone adBonus")
     .lean();
   const rawTz = u?.prefs?.timezone || u?.birth?.timezone || "UTC";
   const zone = DateTime.now().setZone(rawTz).isValid ? rawTz : "UTC";
-  const startOfDay = DateTime.now().setZone(zone).startOf("day").toJSDate();
+  const nowInZone = DateTime.now().setZone(zone);
+  const startOfDay = nowInZone.startOf("day").toJSDate();
+  const todayKey = nowInZone.toFormat("yyyy-LL-dd");
   const todaysReadings = await TarotReading.find({
     userId,
     createdAt: { $gte: startOfDay },
@@ -748,10 +871,25 @@ async function getTarotDailyQuota(userId: string) {
     .select("_id mode cards")
     .lean();
 
+  const cfg = await getRuntimeConfig();
+  const basePerMode = cfg.freeTarotPerMode;
+  const sameDayBonus = u?.adBonus?.date === todayKey ? u.adBonus : null;
   const byMode = {
-    threeCard: { maxDailyCards: MAX_DAILY_TAROT_CARDS, usedToday: 0, remainingToday: MAX_DAILY_TAROT_CARDS },
-    daily: { maxDailyCards: MAX_DAILY_TAROT_CARDS, usedToday: 0, remainingToday: MAX_DAILY_TAROT_CARDS },
-    yesNo: { maxDailyCards: MAX_DAILY_TAROT_CARDS, usedToday: 0, remainingToday: MAX_DAILY_TAROT_CARDS },
+    threeCard: {
+      maxDailyCards: basePerMode + Math.max(0, sameDayBonus?.tarotThreeCard || 0),
+      usedToday: 0,
+      remainingToday: basePerMode + Math.max(0, sameDayBonus?.tarotThreeCard || 0),
+    },
+    daily: {
+      maxDailyCards: basePerMode + Math.max(0, sameDayBonus?.tarotDaily || 0),
+      usedToday: 0,
+      remainingToday: basePerMode + Math.max(0, sameDayBonus?.tarotDaily || 0),
+    },
+    yesNo: {
+      maxDailyCards: basePerMode + Math.max(0, sameDayBonus?.tarotYesNo || 0),
+      usedToday: 0,
+      remainingToday: basePerMode + Math.max(0, sameDayBonus?.tarotYesNo || 0),
+    },
   };
   let usedTotal = 0;
   for (const r of todaysReadings) {
@@ -766,7 +904,10 @@ async function getTarotDailyQuota(userId: string) {
       byMode[m].maxDailyCards - byMode[m].usedToday,
     );
   }
-  const maxTotal = MAX_DAILY_TAROT_CARDS * 3;
+  const maxTotal =
+    byMode.threeCard.maxDailyCards +
+    byMode.daily.maxDailyCards +
+    byMode.yesNo.maxDailyCards;
   return {
     maxDailyCards: maxTotal,
     usedToday: usedTotal,
@@ -872,12 +1013,13 @@ tarotRouter.get(
 tarotRouter.post(
   "/readings",
   asyncRoute(async (req: AuthRequest, res) => {
-    const { topic, cardIds, mode = "threeCard", question, orientations = [] } = z
+    const { topic, cardIds, mode = "threeCard", question, orientations = [], useCredit } = z
       .object({
         topic: z.enum(["Career", "Love", "Health", "Money", "General"]).default("General"),
         mode: z.enum(["daily", "threeCard", "yesNo"]).optional(),
         question: z.string().trim().max(500).optional(),
         orientations: z.array(z.enum(["upright", "reversed"])).optional(),
+        useCredit: z.boolean().optional(),
         cardIds: z
           .array(
             z
@@ -897,16 +1039,35 @@ tarotRouter.post(
     if (cards.length !== cardIds.length)
       throw new AppError(400, "INVALID_CARDS", "Choose valid cards");
     const defaultMode = mode || (cardIds.length === 1 ? "daily" : "threeCard");
-    const quota = await getTarotDailyQuota(req.userId!);
+    const [quota, tarotUser] = await Promise.all([
+      getTarotDailyQuota(req.userId!),
+      User.findById(req.userId).select("isPremium premiumExpiresAt").lean(),
+    ]);
     const modeQuota = quota.byMode[defaultMode];
-    if (modeQuota.usedToday + cardIds.length > modeQuota.maxDailyCards) {
-      throw new AppError(
-        429,
-        "TAROT_DAILY_LIMIT",
-        modeQuota.remainingToday === 0
-          ? `You have completed today's ${defaultMode === "threeCard" ? "3-Card Spread" : defaultMode === "yesNo" ? "Yes / No" : "Daily Draw"} allowance. You can still draw in your other Tarot modes or revisit today's Journal.`
-          : `You have ${modeQuota.remainingToday} card${modeQuota.remainingToday === 1 ? "" : "s"} remaining in this mode today.`,
-      );
+    if (
+      !isUserPremiumActive(tarotUser) &&
+      modeQuota.usedToday + cardIds.length > modeQuota.maxDailyCards
+    ) {
+      if (useCredit) {
+        await consumeWalletCreditAtomic(req.userId!, 1, {
+          feature: "tarot",
+          reason: `Bonus Tarot ${defaultMode} spread`,
+        });
+      } else {
+        await recordMonetizationEvent({
+          userId: req.userId,
+          eventType: "paywall_hit",
+          feature: "tarot",
+          mode: defaultMode,
+        });
+        throw new AppError(
+          429,
+          "TAROT_DAILY_LIMIT",
+          modeQuota.remainingToday === 0
+            ? `You have completed today's ${defaultMode === "threeCard" ? "3-Card Spread" : defaultMode === "yesNo" ? "Yes / No" : "Daily Draw"} allowance. You can still draw in your other Tarot modes or revisit today's Journal.`
+            : `You have ${modeQuota.remainingToday} card${modeQuota.remainingToday === 1 ? "" : "s"} remaining in this mode today.`,
+        );
+      }
     }
     const positions =
       cardIds.length === 1
@@ -1040,6 +1201,13 @@ Synthesize a cohesive 2-paragraph narrative reading interpreting these cards spe
       question: question ?? null,
       cards: drawnCards,
       interpretation,
+    });
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "tarot_draw",
+      feature: "tarot",
+      mode: defaultMode,
+      meta: { topic, usedCredit: Boolean(useCredit) },
     });
     ok(res, reading, 201);
   }),
@@ -1357,13 +1525,61 @@ async function generateVedicAiReply({
   return buildChartGroundedFallback(question, u, kundli, recentTarot);
 }
 
+async function checkAndConsumeAiAllowance(
+  userId: string,
+  useCredit?: boolean,
+) {
+  const u = await User.findById(userId)
+    .select("prefs.timezone birth.timezone adBonus isPremium premiumExpiresAt")
+    .lean();
+  const { todayKey, startOfDay } = getUserTodayKey(u);
+  const aiThreads = await ChatThread.find({ userId, type: "ai" })
+    .select("_id")
+    .lean();
+  const threadIds = aiThreads.map((t) => t._id);
+  const usedToday = threadIds.length
+    ? await ChatMessage.countDocuments({
+        threadId: { $in: threadIds },
+        sender: "user",
+        createdAt: { $gte: startOfDay },
+      })
+    : 0;
+  const cfg = await getRuntimeConfig();
+  const activePremium = isUserPremiumActive(u);
+  const bonusToday =
+    u?.adBonus?.date === todayKey ? Math.max(0, u.adBonus.aiQuestions || 0) : 0;
+  const dailyLimit =
+    (activePremium ? cfg.premiumAiDaily : cfg.freeAiDaily) + bonusToday;
+
+  if (usedToday >= dailyLimit) {
+    if (useCredit) {
+      await consumeWalletCreditAtomic(userId, 1, {
+        feature: "ai_chat",
+        reason: "AI Pandit extra astrology question",
+      });
+      return;
+    }
+    await recordMonetizationEvent({
+      userId,
+      eventType: "paywall_hit",
+      feature: "ai_chat",
+    });
+    throw new AppError(
+      429,
+      "AI_DAILY_LIMIT",
+      "Daily AI astrology limit reached. Watch a short video, use 1 credit, or upgrade to Premium.",
+    );
+  }
+}
+
 chatRouter.post(
   "/ai",
   asyncRoute(async (req: AuthRequest, res) => {
-    const { text, threadId } = z
+    const { text, threadId, useCredit } = z
       .object({
         text: z.string().trim().min(1).max(2000),
         threadId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+        useCredit: z.boolean().optional(),
       })
       .parse(req.body);
 
@@ -1382,6 +1598,14 @@ chatRouter.post(
         "AI chat is temporarily unavailable",
       );
     }
+
+    await checkAndConsumeAiAllowance(req.userId!, useCredit);
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "ai_question",
+      feature: "ai_chat",
+      meta: { stream: true, usedCredit: Boolean(useCredit) },
+    });
 
     let thread = threadId
       ? await ChatThread.findOne({ _id: threadId, userId: req.userId })
@@ -1429,6 +1653,12 @@ chatRouter.post(
       sender: "ai",
       text: aiText,
     });
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "ai_question",
+      feature: "ai_chat",
+      meta: { usedCredit: Boolean(useCredit) },
+    });
     ok(res, { text: aiText, threadId: thread._id, message: aiMsg });
   }),
 );
@@ -1436,10 +1666,11 @@ chatRouter.post(
 chatRouter.post(
   "/ai/stream",
   asyncRoute(async (req: AuthRequest, res) => {
-    const { text, threadId } = z
+    const { text, threadId, useCredit } = z
       .object({
         text: z.string().trim().min(1).max(2000),
         threadId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+        useCredit: z.boolean().optional(),
       })
       .parse(req.body);
 
@@ -1458,6 +1689,14 @@ chatRouter.post(
         "AI chat is temporarily unavailable",
       );
     }
+
+    await checkAndConsumeAiAllowance(req.userId!, useCredit);
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "ai_question",
+      feature: "ai_chat",
+      meta: { stream: true, usedCredit: Boolean(useCredit) },
+    });
 
     let thread = threadId
       ? await ChatThread.findOne({ _id: threadId, userId: req.userId })
@@ -1515,6 +1754,10 @@ let emitThreadMessage: ThreadMessageEmitter | null = null;
 
 export function registerThreadMessageEmitter(fn: ThreadMessageEmitter) {
   emitThreadMessage = fn;
+}
+
+export function emitLiveThreadMessage(threadId: string, payload: unknown) {
+  emitThreadMessage?.(threadId, payload);
 }
 
 export const astrologersRouter = Router();

@@ -9,7 +9,32 @@ export type Screen =
   | "live"
   | "tarot"
   | "reading"
+  | "store"
   | "profile";
+
+export type BillingEntitlements = {
+  creditsBalance: number;
+  isPremium: boolean;
+  premiumExpiresAt: string | null;
+  premiumProductId: string | null;
+  premiumBasePlanId: string | null;
+  unlockedReports: string[];
+  isAdFreeUser: boolean;
+  aiDailyLimit: number;
+  freeLimits?: {
+    tarotDailySpreadUsed?: boolean;
+    kundliDailyMatchUsed?: number;
+    kundliDailyMatchLimit?: number;
+  };
+};
+
+export type UnlockedReportContent = {
+  reportId: string;
+  title: string;
+  subtitle: string;
+  generatedAt: string;
+  sections: { heading: string; body: string }[];
+};
 
 export type Place = {
   name: string;

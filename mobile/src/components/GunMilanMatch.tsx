@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { apiRequest } from "../../session";
+import { ApiError, apiRequest } from "../../session";
+import { adManager } from "../ads/AdManager";
+import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
+import { FeatureQuotaSnapshot, quotaManager } from "../ads/QuotaManager";
+import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
+import { entitlementService } from "../billing/EntitlementService";
 import { GunMilanResult, Language, Place } from "../types";
 import { Button } from "./Button";
 import { Field } from "./Field";
@@ -8,7 +13,19 @@ import { C } from "../theme/colors";
 import { getCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
-export function GunMilanMatch({ language = "English" }: { language?: Language }) {
+export function GunMilanMatch({
+  language = "English",
+  userScope = "default",
+  onReportStateChange,
+  onReportExited,
+  onOpenStore,
+}: {
+  language?: Language;
+  userScope?: string;
+  onReportStateChange?: (hasResult: boolean) => void;
+  onReportExited?: () => void;
+  onOpenStore?: () => void;
+}) {
   const t = getCopy(language).kundli.match;
   const [partnerName, setPartnerName] = useState("");
   const [dob, setDob] = useState("");
@@ -23,6 +40,26 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GunMilanResult | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [adFree, setAdFree] = useState(getIsAdFreeUser);
+  const [quota, setQuota] = useState<FeatureQuotaSnapshot | null>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockMsg, setUnlockMsg] = useState("");
+
+  useEffect(() => {
+    const unsub = subscribeAdFreeUser((next) => {
+      setAdFree(next);
+      void quotaManager
+        .getSnapshot("compatibility_check", userScope)
+        .then(setQuota);
+    });
+    void quotaManager.getSnapshot("compatibility_check", userScope).then(setQuota);
+    return unsub;
+  }, [userScope]);
+
+  useEffect(() => {
+    onReportStateChange?.(Boolean(result));
+  }, [result, onReportStateChange]);
 
   useEffect(() => {
     if (selectedPlace || placeText.trim().length < 2) {
@@ -45,7 +82,7 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
     };
   }, [placeText, selectedPlace]);
 
-  const calculateMatch = async () => {
+  const calculateMatch = async (useWalletCredit = false) => {
     setError("");
     if (!partnerName.trim()) {
       return setError("Please enter partner's name.");
@@ -96,6 +133,18 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
       return setError("Please enter partner's place of birth.");
     }
 
+    if (!useWalletCredit) {
+      const canProceed = await quotaManager.canConsume(
+        "compatibility_check",
+        userScope,
+      );
+      if (!canProceed) {
+        setUnlockMsg("");
+        setUnlockOpen(true);
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       let place = selectedPlace;
@@ -125,15 +174,31 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
             lng: place.lng,
             timezone: place.timezone,
           },
+          ...(useWalletCredit ? { useCredit: true } : {}),
         },
         true,
         "POST",
       );
+      if (useWalletCredit) {
+        void entitlementService.refresh();
+      } else {
+        const nextQuota = await quotaManager.consumeCredit(
+          "compatibility_check",
+          userScope,
+        );
+        setQuota(nextQuota);
+      }
       setResult(data);
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Could not calculate compatibility.",
-      );
+      if (e instanceof ApiError && (e.status === 429 || e.status === 402)) {
+        setUnlockMsg(e.message);
+        setUnlockOpen(true);
+        void entitlementService.refresh();
+      } else {
+        setError(
+          e instanceof Error ? e.message : "Could not calculate compatibility.",
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -402,12 +467,43 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
 
         <Button
           label={t.anotherBtn}
-          onPress={() => setResult(null)}
+          onPress={() => {
+            setResult(null);
+            onReportExited?.();
+          }}
           variant="glass"
         />
       </View>
     );
   }
+
+  const handleUnlockCompatibility = async () => {
+    if (unlockBusy) return;
+    setUnlockBusy(true);
+    setUnlockMsg("");
+    await adManager.showRewardedAd({
+      onRewardEarned: async () => {
+        const updated = await quotaManager.grantBonusCredit(
+          "compatibility_check",
+          1,
+          userScope,
+        );
+        setQuota(updated);
+        setUnlockBusy(false);
+        setUnlockOpen(false);
+      },
+      onAdDismissedWithoutReward: () => {
+        setUnlockBusy(false);
+        setUnlockMsg(
+          "Please finish watching the video to unlock an extra compatibility check.",
+        );
+      },
+      onAdUnavailable: (reason) => {
+        setUnlockBusy(false);
+        setUnlockMsg(reason || "No video available right now, please try again shortly");
+      },
+    });
+  };
 
   return (
     <View
@@ -435,6 +531,28 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
         <Text style={s.sub}>
           {t.formSub}
         </Text>
+        {!adFree && quota && (
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+            <Text
+              style={{
+                color: quota.remainingToday > 0 ? "#F6E7B8" : "#FFB4AB",
+                fontSize: 11.5,
+                fontWeight: "600",
+              }}
+            >
+              {quota.remainingToday > 0
+                ? `${quota.remainingToday} free daily match${quota.remainingToday === 1 ? "" : "es"} remaining`
+                : "Free daily match limit reached · Watch video for +1"}
+            </Text>
+            {quota.remainingToday <= 0 && (
+              <Pressable onPress={() => { setUnlockMsg(""); setUnlockOpen(true); }}>
+                <Text style={{ color: C.gold, fontSize: 11.5, fontWeight: "700" }}>
+                  Unlock +1
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
 
       <Field
@@ -609,8 +727,37 @@ export function GunMilanMatch({ language = "English" }: { language?: Language })
 
       <Button
         label={busy ? t.submitBusy : t.submitBtn}
-        onPress={calculateMatch}
+        onPress={() => void calculateMatch(false)}
         disabled={busy}
+      />
+
+      <RewardedUnlockModal
+        visible={unlockOpen}
+        title="Unlock Extra Compatibility Check"
+        description="You have used today's free compatibility checks. Watch a short video for +1 free check or use 1 Cosmic Credit immediately."
+        primaryLabel="Watch Short Video for +1 Free"
+        dismissLabel="Maybe Later"
+        loading={unlockBusy}
+        statusMessage={unlockMsg}
+        onConfirm={() => void handleUnlockCompatibility()}
+        onUseCredit={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+          void calculateMatch(true);
+        }}
+        onOpenStore={
+          onOpenStore
+            ? () => {
+                setUnlockBusy(false);
+                setUnlockOpen(false);
+                onOpenStore();
+              }
+            : undefined
+        }
+        onDismiss={() => {
+          setUnlockBusy(false);
+          setUnlockOpen(false);
+        }}
       />
     </View>
   );

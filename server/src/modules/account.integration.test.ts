@@ -427,6 +427,27 @@ describe("tarot readings", () => {
       "Should I invest in savings?",
     );
     expect(moneyReading.body.data.cards[0].topicInsight).toBeTruthy();
+
+    // Verify ad reward bonus credit unlocks an extra 3-card Tarot spread after 429 exhaustion
+    const unlockRes = await request(app)
+      .post("/users/me/ad-reward")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ target: "tarot_spread", mode: "threeCard" });
+    expect(unlockRes.status).toBe(200);
+    expect(unlockRes.body.data.granted).toBe(true);
+
+    const updatedQuota = await request(app)
+      .get("/tarot/quota")
+      .set("Authorization", `Bearer ${token}`);
+    expect(updatedQuota.status).toBe(200);
+    expect(updatedQuota.body.data.byMode.threeCard.maxDailyCards).toBe(6);
+    expect(updatedQuota.body.data.byMode.threeCard.remainingToday).toBe(3);
+
+    const bonusReading = await request(app)
+      .post("/tarot/readings")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ topic: "General", mode: "threeCard", cardIds: selection });
+    expect(bonusReading.status).toBe(201);
   });
 });
 

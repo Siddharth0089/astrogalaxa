@@ -3,11 +3,14 @@
   "private": true,
   "workspaces": [
     "mobile",
-    "server"
+    "server",
+    "admin"
   ],
   "scripts": {
-    "lint": "npm run lint -w server && npm run lint -w mobile",
-    "typecheck": "npm run typecheck -w server && npm run typecheck -w mobile",
+    "dev:admin": "npm run dev -w admin",
+    "build:admin": "npm run build -w admin",
+    "lint": "npm run lint -w server && npm run lint -w mobile && npm run lint -w admin",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w mobile && npm run typecheck -w admin",
     "test": "npm run test -w server && npm run test -w mobile"
   },
   "devDependencies": {
