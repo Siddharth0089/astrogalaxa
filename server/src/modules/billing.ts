@@ -6,8 +6,9 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { env } from "../common/config.js";
 import { AppError, asyncRoute, AuthRequest, ok, requireAuth } from "../common/http.js";
-import { BillingTransaction, Kundli, User } from "../models.js";
+import { BillingTransaction, ChatMessage, ChatThread, Kundli, User } from "../models.js";
 import { emitAdminEvent } from "./admin-telemetry.js";
+import { computeTransits } from "./kundli-engine.js";
 import {
   computePurchaseRevenue,
   getRuntimeConfig,
@@ -364,7 +365,7 @@ export async function consumeWalletCreditAtomic(
   userId: string,
   amount = 1,
   context?: {
-    feature: "tarot" | "match" | "ai_chat" | "other";
+    feature: "tarot" | "match" | "ai_chat" | "live" | "other";
     referenceId?: string;
     reason?: string;
   },
@@ -434,6 +435,42 @@ billingRouter.get(
     const cfg = await getRuntimeConfig();
     const snap = buildEntitlementSnapshot(u);
     const activeAiDaily = snap.isPremium ? cfg.premiumAiDaily : cfg.freeAiDaily;
+    const { todayKey, startOfDay } = getUserTodayKey(u);
+
+    const sameDayBonus = u.adBonus?.date === todayKey ? u.adBonus : null;
+    const matchLimit = snap.isPremium
+      ? 999
+      : cfg.freeMatchDaily + Math.max(0, sameDayBonus?.matchChecks || 0);
+    const matchUsed = u.dailyMatchUsed?.date === todayKey ? u.dailyMatchUsed.count || 0 : 0;
+
+    const [aiThreads, liveThreads] = await Promise.all([
+      ChatThread.find({ userId: u._id, type: "ai" }).select("_id").lean(),
+      ChatThread.find({ userId: u._id, type: "live" }).select("_id").lean(),
+    ]);
+    const aiThreadIds = aiThreads.map((t) => t._id);
+    const liveThreadIds = liveThreads.map((t) => t._id);
+
+    const [aiUsed, liveUsed] = await Promise.all([
+      aiThreadIds.length
+        ? ChatMessage.countDocuments({
+            threadId: { $in: aiThreadIds },
+            sender: "user",
+            createdAt: { $gte: startOfDay },
+          })
+        : Promise.resolve(0),
+      liveThreadIds.length
+        ? ChatMessage.countDocuments({
+            threadId: { $in: liveThreadIds },
+            sender: "user",
+            createdAt: { $gte: startOfDay },
+          })
+        : Promise.resolve(0),
+    ]);
+
+    const aiLimit = activeAiDaily + Math.max(0, sameDayBonus?.aiQuestions || 0);
+    const liveBase = snap.isPremium ? cfg.premiumAiDaily : cfg.freeLiveDaily;
+    const liveLimit = liveBase + Math.max(0, sameDayBonus?.liveMessages || 0);
+
     ok(res, {
       ...snap,
       aiDailyLimit: activeAiDaily,
@@ -441,6 +478,18 @@ billingRouter.get(
         tarotPerMode: cfg.freeTarotPerMode,
         compatibilityDaily: cfg.freeMatchDaily,
         aiChatDaily: activeAiDaily,
+        liveChatDaily: liveBase,
+      },
+      dailyUsage: {
+        matchUsed,
+        matchLimit,
+        matchRemaining: snap.isPremium ? 999 : Math.max(0, matchLimit - matchUsed),
+        aiUsed,
+        aiLimit,
+        aiRemaining: Math.max(0, aiLimit - aiUsed),
+        liveUsed,
+        liveLimit,
+        liveRemaining: Math.max(0, liveLimit - liveUsed),
       },
     });
   }),
@@ -981,27 +1030,64 @@ billingRouter.get(
     const kundli = await Kundli.findOne({ userId: req.userId }).lean();
     const moonSign = kundli?.moonSign || u.sunSign || "your natal sign";
     const asc = kundli?.ascendant?.sign || "your ascendant";
-    const dasha =
-      (kundli?.dasha as { current?: { planet?: string } } | undefined)?.current
-        ?.planet || "Jupiter";
+    const nakshatra =
+      (kundli?.nakshatra as { name?: string; pada?: number; lord?: string } | undefined)
+        ?.name || "your natal nakshatra";
+    const planets = Array.isArray(kundli?.planets)
+      ? (kundli.planets as { id?: string; sign?: string; house?: number; retrograde?: boolean }[])
+      : [];
+    const venus = planets.find((p) => p.id === "Venus");
+    const mars = planets.find((p) => p.id === "Mars");
+    const jupiter = planets.find((p) => p.id === "Jupiter");
+    const saturn = planets.find((p) => p.id === "Saturn");
+    const yogas = Array.isArray(kundli?.yogas)
+      ? (kundli.yogas as { name?: string; description?: string }[])
+      : [];
+    const dashaObj = kundli?.dasha as
+      | {
+          current?: { planet?: string; start?: string; end?: string; interpretation?: string };
+          timeline?: { planet?: string; start?: string; end?: string }[];
+        }
+      | undefined;
+    const dasha = dashaObj?.current?.planet || "Jupiter";
+    const transits = computeTransits(moonSign);
+    const transitJupiter = transits.planets.find((p) => p.id === "Jupiter");
+    const transitSaturn = transits.planets.find((p) => p.id === "Saturn");
 
     if (reportId === "report_love_compatibility") {
       return ok(res, {
         reportId,
-        title: "Detailed Love & Relationship Compatibility Report",
-        subtitle: `Rooted in ${moonSign} Moon · ${asc} Lagna · ${dasha} Mahadasha`,
+        title: "Detailed Love & Relationship Compatibility Dossier",
+        subtitle: `${moonSign} Moon · ${asc} Lagna · ${nakshatra} · ${dasha} Mahadasha`,
+        generatedAt: new Date().toISOString(),
         sections: [
           {
-            heading: "Emotional Chemistry & 7th House Harmony",
-            body: `With ${asc} rising and ${moonSign} governing your emotional instincts, relationships flourish where communication remains gentle, transparent, and unhurried.`,
+            heading: "1. Core Emotional Chemistry & 7th House Axis",
+            body: `With ${asc} rising and Moon anchored in ${moonSign} (${nakshatra}), your attachment style blends intuition with loyalty. Relationships thrive when emotional honesty stays consistent rather than reactive.`,
           },
           {
-            heading: "Venus & Jupiter Timing Cycle",
-            body: `Your active ${dasha} period highlights loyalty, long-term shared values, and mutual growth rather than impulsive decisions.`,
+            heading: "2. Venus & Mars Synastry Blueprint",
+            body: `${
+              venus?.sign
+                ? `Your natal Venus in ${venus.sign} (House ${venus.house ?? "—"}) seeks refined tenderness and shared values, while Mars in ${mars?.sign || "your chart"} (House ${mars?.house ?? "—"}) defines romantic initiative and passion pacing.`
+                : "Complete birth time and birthplace in Profile to unlock exact Venus–Mars house degrees."
+            }`,
           },
           {
-            heading: "Sacred Guidance for Harmony",
-            body: "Honor emotional boundaries during intense lunar days, lead difficult conversations with empathy, and cultivate shared weekly rituals.",
+            heading: "3. Manglik Balance & Koota Resilience",
+            body: `${
+              mars?.house && [1, 2, 4, 7, 8, 12].includes(mars.house)
+                ? `Mars occupies House ${mars.house}, signaling passionate intensity that benefits from conscious communication and steady mutual patience.`
+                : "Your Mars placement indicates naturally balanced domestic pacing without intense Manglik friction."
+            }`,
+          },
+          {
+            heading: `4. Relationship Timing Under ${dasha} Dasha & Live Transits`,
+            body: `Your active ${dasha} cycle (${dashaObj?.current?.start?.slice(0, 10) || "current"} → ${dashaObj?.current?.end?.slice(0, 10) || "ongoing"}) pairs with current Jupiter transit (${transitJupiter?.sign || "benefic house"}, House ${transitJupiter?.houseFromMoon ?? "—"} from Moon) to highlight committed warmth and purposeful dialogue.`,
+          },
+          {
+            heading: "5. Practical Rituals & Remedies for Harmony",
+            body: "Prioritize device-free evening check-ins on Fridays, express appreciation explicitly before addressing disagreements, and align major commitments during serene Moon transits.",
           },
         ],
       });
@@ -1010,19 +1096,34 @@ billingRouter.get(
     ok(res, {
       reportId,
       title: "12-Month Personalized Vedic & Tarot Forecast",
-      subtitle: `${moonSign} Moon · ${dasha} Dasha Cycle Overview`,
+      subtitle: `${moonSign} Moon · ${asc} Lagna · ${dasha} Mahadasha`,
+      generatedAt: new Date().toISOString(),
       sections: [
         {
-          heading: "Months 1–4: Foundation & Clarity",
-          body: `As your ${dasha} cycle unfolds alongside ${moonSign}, early months favor steady discipline, decluttering commitments, and strengthening creative routines.`,
+          heading: `1. Annual Theme Under ${dasha} Mahadasha`,
+          body:
+            dashaObj?.current?.interpretation ||
+            `Your active ${dasha} period shapes the central trajectory of the next 12 months—rewarding calm integrity, patient skill-building, and purposeful connections.`,
         },
         {
-          heading: "Months 5–8: Expansion & Connections",
-          body: "Jupiterian support opens collaborative career doors and meaningful relationship conversations. Trust measured progress over sudden leaps.",
+          heading: "2. Jupiter Expansion & Saturn Discipline Transits",
+          body: `Jupiter currently transits ${transitJupiter?.sign || "Taurus/Gemini"} (House ${transitJupiter?.houseFromMoon ?? "—"} from Moon), expanding wisdom and alliances. Meanwhile, Saturn in ${transitSaturn?.sign || "Aquarius/Pisces"} (House ${transitSaturn?.houseFromMoon ?? "—"} from Moon) emphasizes steady structure (${transits.sadeSati.status}).`,
         },
         {
-          heading: "Months 9–12: Consolidation & Inner Wisdom",
-          body: "The final third rewards financial prudence, health balance, and reflective spiritual practices that anchor lasting peace.",
+          heading: "3. Career, Wealth & Natal Yoga Activation",
+          body: `${
+            yogas.length > 0
+              ? `Highlighted chart yogas—including ${yogas.slice(0, 2).map((y) => y.name).join(" and ")}—activate clearest during focused long-term projects.`
+              : `With ${jupiter?.sign || "Jupiter"} and ${saturn?.sign || "Saturn"} shaping your Dharma–Karma axis, steady monthly milestones outperform rushed pivots.`
+          }`,
+        },
+        {
+          heading: "4. Months 1–6 vs. Months 7–12 Pacing",
+          body: "First half favors organization, clearing unfinished obligations, and strengthening close bonds. Second half opens visibility, collaborative rewards, and spiritual renewal.",
+        },
+        {
+          heading: "5. Monthly Grounding Practices",
+          body: "Track monthly Full/New Moon intentions inside Tarot Journal, preserve morning mindfulness before key career decisions, and pace commitments calmly during intense Saturn phases.",
         },
       ],
     });

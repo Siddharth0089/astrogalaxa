@@ -2,15 +2,17 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getIsAdFreeUser } from "./adConfig";
 import type { KeyValueStorage } from "./AdFrequencyController";
 
-export type QuotaFeature = "compatibility_check" | "ai_question";
+export type QuotaFeature = "compatibility_check" | "ai_question" | "live_message";
 export type RewardUnlockTarget =
   | "tarot_spread"
   | "compatibility_check"
-  | "ai_question";
+  | "ai_question"
+  | "live_message";
 
 export const FREE_DAILY_LIMITS: Record<QuotaFeature, number> = {
   compatibility_check: 2,
   ai_question: 5,
+  live_message: 5,
 };
 
 export interface FeatureQuotaSnapshot {
@@ -122,11 +124,17 @@ export class QuotaManager {
           today,
           parsed.ai_question,
         ),
+        live_message: this.createFreshRecord(
+          "live_message",
+          today,
+          parsed.live_message,
+        ),
       };
     } catch {
       return {
         compatibility_check: this.createFreshRecord("compatibility_check", today),
         ai_question: this.createFreshRecord("ai_question", today),
+        live_message: this.createFreshRecord("live_message", today),
       };
     }
   }
@@ -216,6 +224,51 @@ export class QuotaManager {
       })
       .catch(() => {});
     return this.getSnapshot(feature, userScope);
+  }
+
+  async syncServerSnapshot(
+    updates: Partial<
+      Record<
+        QuotaFeature,
+        { usedToday?: number; freeLimit?: number; bonusCreditsToday?: number }
+      >
+    >,
+    userScope?: string,
+  ): Promise<void> {
+    const state = await this.readState(userScope);
+    let dirty = false;
+
+    for (const feature of ["compatibility_check", "ai_question", "live_message"] as const) {
+      const entry = updates[feature];
+      if (!entry) continue;
+      if (typeof entry.freeLimit === "number" && Number.isFinite(entry.freeLimit)) {
+        this.dailyLimitOverrides[feature] = Math.max(1, Math.floor(entry.freeLimit));
+      }
+      const nextUsed =
+        typeof entry.usedToday === "number" && Number.isFinite(entry.usedToday)
+          ? Math.max(0, Math.floor(entry.usedToday))
+          : state[feature].usedToday;
+      const nextBonus =
+        typeof entry.bonusCreditsToday === "number" && Number.isFinite(entry.bonusCreditsToday)
+          ? Math.max(state[feature].bonusCreditsToday, Math.floor(entry.bonusCreditsToday))
+          : state[feature].bonusCreditsToday;
+
+      if (
+        nextUsed !== state[feature].usedToday ||
+        nextBonus !== state[feature].bonusCreditsToday
+      ) {
+        state[feature] = {
+          ...state[feature],
+          usedToday: nextUsed,
+          bonusCreditsToday: nextBonus,
+        };
+        dirty = true;
+      }
+    }
+
+    if (dirty) {
+      await this.writeState(state, userScope);
+    }
   }
 }
 

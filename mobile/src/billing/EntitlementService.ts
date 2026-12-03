@@ -48,6 +48,7 @@ export function normalizeEntitlements(
     isAdFreeUser,
     aiDailyLimit: Math.max(1, Number(raw?.aiDailyLimit ?? (isPremium ? 50 : 5)) || 5),
     freeLimits: raw?.freeLimits,
+    dailyUsage: raw?.dailyUsage,
   };
 }
 
@@ -73,6 +74,10 @@ export class EntitlementService {
 
   private getStorageKey(scope: string): string {
     return `${STORAGE_PREFIX}${scope || "default"}`;
+  }
+
+  getUserScope(): string {
+    return this.userScope;
   }
 
   getSnapshot(): BillingEntitlements {

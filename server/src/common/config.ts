@@ -31,6 +31,11 @@ const schema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    PLAY_REVIEW_EMAIL: optionalNonEmpty,
+    PLAY_REVIEW_OTP: optionalNonEmpty.refine(
+      (value) => !value || /^\d{6}$/.test(value),
+      'PLAY_REVIEW_OTP must be exactly 6 digits when set',
+    ),
     RESEND_API_KEY: optionalNonEmpty,
     EMAIL_FROM: z.string().default('Astro Galaxa <auth@example.com>'),
     LEGAL_SUPPORT_EMAIL: z.string().default('support@astrogalaxa.com'),

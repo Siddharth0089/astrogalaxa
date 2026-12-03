@@ -27,6 +27,7 @@ import {
   clearSession,
   deviceDetails,
   logoutSession,
+  Payload,
   restoreSession,
   saveSession,
   updateSessionUser,
@@ -386,29 +387,54 @@ export default function App() {
     }
   };
 
+  const completeLoginSession = async (d: Payload) => {
+    await saveSession(d);
+    setToken(d.accessToken);
+    setName(d.user?.name ?? "");
+    setGender(d.user?.gender ?? "male");
+    setLanguage(d.user?.language ?? "English");
+    setNameSign((d.user?.nameSign as NameSign | null | undefined) ?? null);
+    setSunSign(d.user?.sunSign ?? null);
+    go(d.onboardingComplete ? "home" : "birth");
+  };
+
   const verify = async () => {
     if (busy) return;
     setBusy(true);
     setAuthError("");
     try {
-      const d = await request("/auth/otp/verify", {
+      const d = (await request("/auth/otp/verify", {
         email,
         code,
         ...(await deviceDetails()),
-      });
-      await saveSession(d);
-      setToken(d.accessToken);
-      setName(d.user?.name ?? "");
-      setGender(d.user?.gender ?? "male");
-      setLanguage(d.user?.language ?? "English");
-      setNameSign(d.user?.nameSign ?? null);
-      setSunSign(d.user?.sunSign ?? null);
-      go(d.onboardingComplete ? "home" : "birth");
+      })) as Payload;
+      await completeLoginSession(d);
     } catch (e) {
       setAuthError(
         e instanceof Error
           ? e.message
           : "Verification failed. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loginWithGoogle = async (idToken: string) => {
+    if (busy) return;
+    setBusy(true);
+    setAuthError("");
+    try {
+      const d = (await request("/auth/google", {
+        idToken,
+        ...(await deviceDetails()),
+      })) as Payload;
+      await completeLoginSession(d);
+    } catch (e) {
+      setAuthError(
+        e instanceof Error
+          ? e.message
+          : "Google sign-in failed. Please try again.",
       );
     } finally {
       setBusy(false);
@@ -522,6 +548,7 @@ export default function App() {
         sunSign: updated.sunSign,
         onboardingComplete: true,
       });
+      void entitlementService.refresh(email || "default");
       go("result");
     } catch (e) {
       Alert.alert("Could not save details", String(e));
@@ -647,7 +674,9 @@ export default function App() {
         setEmail={setEmail}
         busy={busy}
         authError={authError}
+        language={language}
         onLogin={login}
+        onGoogleIdToken={loginWithGoogle}
       />
     );
   else if (screen === "otp")
@@ -747,7 +776,14 @@ export default function App() {
       />
     );
   else if (screen === "live")
-    body = <LiveScreen authenticated={Boolean(token)} language={language} onNavigate={go} />;
+    body = (
+      <LiveScreen
+        authenticated={Boolean(token)}
+        language={language}
+        userScope={email || "default"}
+        onNavigate={go}
+      />
+    );
   else if (screen === "tarot")
     body = (
       <TarotScreen
@@ -794,6 +830,7 @@ export default function App() {
       <StoreScreen
         authenticated={Boolean(token)}
         userScope={email || "default"}
+        language={language}
         onBack={() => go(lastNonStoreScreenRef.current || "profile")}
         onLoginRequired={() => go("login")}
       />

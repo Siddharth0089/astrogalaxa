@@ -459,6 +459,7 @@ adminRouter.get(
         freeTarotPerMode: runtimeCfg.freeTarotPerMode,
         freeMatchDaily: runtimeCfg.freeMatchDaily,
         freeAiDaily: runtimeCfg.freeAiDaily,
+        freeLiveDaily: runtimeCfg.freeLiveDaily,
         premiumAiDaily: runtimeCfg.premiumAiDaily,
         catalogSkus: Object.keys(BILLING_CATALOG),
       },
@@ -709,6 +710,7 @@ adminRouter.patch(
         tarotYesNo: 0,
         matchChecks: 0,
         aiQuestions: 0,
+        liveMessages: 0,
       };
       existing.dailyMatchUsed = { date: "", count: 0 };
       changes.push("reset daily quotas");
@@ -2007,6 +2009,7 @@ adminRouter.patch(
         freeTarotPerMode: z.number().int().min(1).max(30).optional(),
         freeMatchDaily: z.number().int().min(0).max(50).optional(),
         freeAiDaily: z.number().int().min(0).max(100).optional(),
+        freeLiveDaily: z.number().int().min(0).max(100).optional(),
         premiumAiDaily: z.number().int().min(1).max(500).optional(),
         adsEnabledGlobal: z.boolean().optional(),
         bannerAdsEnabled: z.boolean().optional(),

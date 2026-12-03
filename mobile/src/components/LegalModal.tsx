@@ -33,7 +33,7 @@ export function LegalModal({
       >
         <View
           style={{
-            maxHeight: "82%",
+            maxHeight: "84%",
             borderRadius: 24,
             borderWidth: 1,
             borderColor: "rgba(243, 197, 86, 0.34)",
@@ -111,49 +111,61 @@ export function LegalModal({
             {tab === "terms" ? (
               <View style={{ gap: 10 }}>
                 <Text style={{ color: "#EAE3D2", fontSize: 13.5, lineHeight: 20 }}>
-                  Welcome to Astro Galaxa. By signing in and generating charts, horoscopes, Tarot readings, or AI/live consultations, you agree to use the service responsibly.
+                  Welcome to Astro Galaxa. By using our Kundli charts, Daily Horoscopes, Tarot Sanctuary, Compatibility Match, AI Pandit, or Store services, you agree to these Terms.
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-                  1. Guidance &amp; Entertainment Notice
+                  1. Guidance, AI &amp; Entertainment Notice
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  {disclaimer} All planetary calculations, Tarot syntheses, and live/AI responses are intended for self-reflection only.
+                  {disclaimer} Natal charts, Tarot narratives, AI Pandit chats, and Live Guide sessions incorporate automated Vedic calculations and AI-assisted synthesis for personal reflection only.
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-                  2. Accounts &amp; Free Access
+                  2. Free Tier, Ads, Credits &amp; Cosmic Pass Subscriptions
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  All current features—including Natal Charts, Gun Milan matching, Tarot Sanctuary (up to 3 daily cards per spread mode), AI Astrologer, and Live Consultations—are provided free of charge without paid subscriptions.
+                  Core features provide free daily allowances supported by optional Google AdMob ads. Users may optionally unlock extra sessions via rewarded video ads, purchase consumable Cosmic Credits or one-time reports, or subscribe to Cosmic Pass (`premium_pass` monthly/annual) via Google Play Billing.
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-                  3. Respectful Conduct
+                  3. Auto-Renewal &amp; Cancellation
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  Abusive messages, automated scraping, or attempts to bypass daily quotas may result in session revocation or account suspension.
+                  Google Play subscriptions automatically renew unless canceled at least 24 hours before the current period ends. You can manage or cancel anytime from Store → Manage Subscription or your Google Play account settings.
+                </Text>
+                <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
+                  4. Respectful Conduct
+                </Text>
+                <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
+                  Abusive messages, fraud, chargeback abuse, automated scraping, or attempts to spoof purchase receipts/quotas may result in session revocation or account suspension.
                 </Text>
               </View>
             ) : (
               <View style={{ gap: 10 }}>
                 <Text style={{ color: "#EAE3D2", fontSize: 13.5, lineHeight: 20 }}>
-                  Astro Galaxa respects your privacy and handles personal birth data transparently under modern data protection principles.
+                  Astro Galaxa respects your privacy and handles personal, birth, billing, and advertising data transparently.
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
                   1. Data We Collect
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  We store your email address (for passwordless OTP sign-in), display name, gender, preferred language, optional birth date/time/city coordinates (strictly to compute your sidereal chart), Tarot reading journal, and consultation messages.
+                  We store your email address (and optional Google Sign-In ID), display name, gender, preferred language, optional birth details/coordinates (to calculate your sidereal chart), Tarot journal, chat history, push device token, and Google Play order/purchase tokens (for entitlement verification &amp; anti-fraud).
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-                  2. How AI &amp; Astrologers Use Data
+                  2. Advertising (Google AdMob &amp; Consent)
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  Your chart placements and chosen language are shared only with your selected AI session or live consultation when consented. We never sell personal data to third-party advertisers.
+                  Free users may see Google AdMob Adaptive Banners, Interstitials, or opt-in Rewarded Videos. AdMob may process your Android Advertising ID (AD_ID) and coarse diagnostic signals subject to your User Messaging Platform (UMP) consent choice, which you can update anytime in Profile → Ad Privacy. Cosmic Pass subscribers are completely ad-free.
                 </Text>
                 <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-                  3. Export &amp; Permanent Deletion
+                  3. AI Processing &amp; Third-Party Services
                 </Text>
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  You can export your complete profile, Kundli, Tarot readings, and chat history or permanently erase your entire account anytime from Profile &amp; Settings. For privacy questions, contact support@astrogalaxa.com.
+                  Only relevant chart summary placements and conversation text are sent to our AI inference providers to craft responses. We never sell your personal or birth details.
+                </Text>
+                <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
+                  4. Export &amp; Permanent Deletion
+                </Text>
+                <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
+                  You can export your complete profile, Kundli, Tarot readings, and messages as JSON or permanently delete your account anytime in Profile &amp; Settings. Support: support@astrogalaxa.com.
                 </Text>
               </View>
             )}

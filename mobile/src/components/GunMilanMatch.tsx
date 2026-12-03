@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Share, Text, TextInput, View } from "react-native";
 import { ApiError, apiRequest } from "../../session";
 import { adManager } from "../ads/AdManager";
 import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
 import { FeatureQuotaSnapshot, quotaManager } from "../ads/QuotaManager";
 import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
-import { entitlementService } from "../billing/EntitlementService";
+import { entitlementService, useEntitlements } from "../billing/EntitlementService";
 import { GunMilanResult, Language, Place } from "../types";
 import { Button } from "./Button";
 import { Field } from "./Field";
 import { C } from "../theme/colors";
-import { getCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
 export function GunMilanMatch({
@@ -27,6 +27,10 @@ export function GunMilanMatch({
   onOpenStore?: () => void;
 }) {
   const t = getCopy(language).kundli.match;
+  const sc = getMonetizationCopy(language).share;
+  const uc = getMonetizationCopy(language).unlock;
+  const { unlockedReports } = useEntitlements();
+  const hasLoveReport = unlockedReports.includes("report_love_compatibility");
   const [partnerName, setPartnerName] = useState("");
   const [dob, setDob] = useState("");
   const [hour, setHour] = useState("");
@@ -465,6 +469,51 @@ export function GunMilanMatch({
           })}
         </View>
 
+        {onOpenStore && (
+          <View
+            style={{
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: "rgba(243, 197, 86, 0.36)",
+              backgroundColor: "rgba(243, 197, 86, 0.08)",
+              padding: 16,
+              gap: 8,
+            }}
+          >
+            <Text
+              style={{
+                color: C.gold,
+                fontSize: 10.5,
+                fontWeight: "700",
+                letterSpacing: 1.2,
+                textTransform: "uppercase",
+              }}
+            >
+              {sc.loveUpsellEyebrow}
+            </Text>
+            <Text style={{ color: C.text, fontSize: 15.5, fontWeight: "700" }}>
+              {sc.loveUpsellTitle}
+            </Text>
+            <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
+              {sc.loveUpsellBody}
+            </Text>
+            <Button
+              label={hasLoveReport ? sc.loveUpsellBtn : sc.loveUpsellBtn}
+              onPress={onOpenStore}
+            />
+          </View>
+        )}
+
+        <Button
+          label={sc.shareMatchBtn}
+          variant="glass"
+          onPress={() => {
+            void Share.share({
+              message: `✨ Astro Galaxa Gun Milan Match\nCompatibility: ${result.totalScore}/${result.maxScore} (${result.verdict})\n${result.userSummary.moonSign} (${result.userSummary.nakshatra}) ♥ ${result.partnerName} (${result.partnerSummary.moonSign}, ${result.partnerSummary.nakshatra})`,
+            }).catch(() => {});
+          }}
+        />
+
         <Button
           label={t.anotherBtn}
           onPress={() => {
@@ -494,13 +543,11 @@ export function GunMilanMatch({
       },
       onAdDismissedWithoutReward: () => {
         setUnlockBusy(false);
-        setUnlockMsg(
-          "Please finish watching the video to unlock an extra compatibility check.",
-        );
+        setUnlockMsg(uc.videoIncomplete);
       },
       onAdUnavailable: (reason) => {
         setUnlockBusy(false);
-        setUnlockMsg(reason || "No video available right now, please try again shortly");
+        setUnlockMsg(reason || uc.videoUnavailable);
       },
     });
   };
@@ -733,10 +780,9 @@ export function GunMilanMatch({
 
       <RewardedUnlockModal
         visible={unlockOpen}
+        language={language}
         title="Unlock Extra Compatibility Check"
         description="You have used today's free compatibility checks. Watch a short video for +1 free check or use 1 Cosmic Credit immediately."
-        primaryLabel="Watch Short Video for +1 Free"
-        dismissLabel="Maybe Later"
         loading={unlockBusy}
         statusMessage={unlockMsg}
         onConfirm={() => void handleUnlockCompatibility()}

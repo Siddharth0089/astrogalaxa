@@ -731,3 +731,408 @@ export function getCopy(language: Language = "English") {
     },
   };
 }
+
+export function getMonetizationCopy(language: Language) {
+  const hindi = {
+    unlock: {
+      eyebrow: "✦ कॉस्मिक अनलॉक",
+      creditUnit: (n: number) => `${n} ${n === 1 ? "क्रेडिट" : "क्रेडिट्स"}`,
+      useCreditDefault: (n: number) => `✦ 1 क्रेडिट से तुरंत अनलॉक (${n} शेष)`,
+      unlocking: "अनलॉक हो रहा है…",
+      watchVideoDefault: "+1 फ्री के लिए छोटा वीडियो देखें",
+      preparingVideo: "वीडियो तैयार हो रहा है…",
+      visitStoreWithCredits: "कॉस्मिक स्टोर खोलें (क्रेडिट्स और एड-फ्री)",
+      visitStoreNoCredits: "क्रेडिट्स लें / एड-फ्री बनें →",
+      maybeLater: "बाद में",
+      videoIncomplete: "अनलॉक पाने के लिए कृपया वीडियो पूरा देखें।",
+      videoUnavailable: "अभी कोई वीडियो उपलब्ध नहीं है, कृपया थोड़ी देर बाद प्रयास करें।",
+    },
+    store: {
+      headerTitle: "कॉस्मिक स्टोर",
+      signInRequired: "कृपया पहले साइन इन करें ताकि आपकी खरीदारी आपके अकाउंट से जुड़ सके।",
+      reportLoadFailed: "अभी आपकी अनलॉक रिपोर्ट लोड नहीं हो सकी।",
+      cosmicPassActive: "✦ कॉस्मिक पास सक्रिय",
+      sanctuaryWallet: "आपका कॉस्मिक वॉलेट",
+      activeDesc: (aiLimit: number, formattedExpiry: string | null) =>
+        `एड-फ्री शांति, अनलिमिटेड टैरो रीडिंग और प्रतिदिन ${aiLimit} AI व लाइव प्रश्न सक्रिय हैं।${formattedExpiry ? ` नवीनीकरण: ${formattedExpiry}` : ""}`,
+      walletDesc:
+        "अपनी ज्योतिष यात्रा को गहरा बनाएं — कॉस्मिक पास से एड-फ्री बनें या जरूरत के अनुसार क्रेडिट्स रखें।",
+      manageSubShort: "Google Play में सब्सक्रिप्शन प्रबंधित करें →",
+      playUnavailable:
+        "इस डिवाइस/रनटाइम पर Google Play बिलिंग अभी उपलब्ध नहीं है। Play Store Android बिल्ड में खरीदारी काम करेगी।",
+      cosmicPassSection: "कॉस्मिक पास • एड-फ्री अनुभव",
+      cosmicPassHeading: "कॉस्मिक पास में शामिल सभी लाभ",
+      perks: [
+        "विज्ञापन-मुक्त अनुभव — बैनर और इंटरस्टिशियल तुरंत हटते हैं",
+        "हर दिन अनलिमिटेड टैरो स्प्रेड (3-कार्ड, डेली और हां/नहीं)",
+        "50 दैनिक AI पंडित व लाइव प्रश्न और अनलिमिटेड कुंडली मिलान",
+      ],
+      fetchingPrice: "Play कीमत लोड हो रही है…",
+      priceUnavailable: "Play कीमत उपलब्ध नहीं",
+      activeBadge: "सक्रिय",
+      subscribedBtn: "सदस्यता सक्रिय",
+      startTrialBtn: "फ्री ट्रायल शुरू करें",
+      subscribeBtn: "सदस्यता लें",
+      autoRenewDisclosure:
+        "भुगतान आपके Google Play अकाउंट से लिया जाता है। नवीनीकरण से कम से कम 24 घंटे पहले रद्द न करने पर सब्सक्रिप्शन स्वतः नवीनीकृत होता है।",
+      manageBtnShort: "सदस्यता प्रबंधित करें →",
+      creditPacksSection: "कॉस्मिक क्रेडिट पैक • कोई एक्सपायरी नहीं",
+      pendingBtn: "प्रतीक्षारत…",
+      addCreditsBtn: (credits: number) => `${credits} क्रेडिट्स जोड़ें`,
+      reportsSection: "व्यक्तिगत वैदिक रिपोर्ट • एक-बार अनलॉक",
+      unlockedBadge: "अनलॉक्ड",
+      lifetimeAccess: "आजीवन एक्सेस",
+      readReportBtn: "रिपोर्ट पढ़ें →",
+      unlockReportBtn: "रिपोर्ट अनलॉक करें",
+      restoreBusy: "खरीदारी रीस्टोर हो रही है…",
+      restoreBtn: "खरीदारी रीस्टोर करें",
+      manageFullBtn: "Google Play पर सब्सक्रिप्शन प्रबंधित करें",
+      dossierEyebrow: "✦ व्यक्तिगत रिपोर्ट डोज़ियर",
+      closeBtn: "बंद करें",
+      doneReadingBtn: "पढ़ना पूरा हुआ",
+      plans: {
+        monthly: {
+          title: "मासिक कॉस्मिक पास",
+          subtitle: "पूरी तरह एड-फ्री अनुभव + दैनिक अनलिमिटेड टैरो व उच्च AI सीमा",
+          period: "/ माह",
+        },
+        annual: {
+          title: "वार्षिक कॉस्मिक पास",
+          subtitle: "मासिक के मुकाबले 40%+ बचत — पूरा वर्ष एड-फ्री ज्योतिष मार्गदर्शन",
+          period: "/ वर्ष",
+        },
+      } as Record<string, { title: string; subtitle: string; period: string }>,
+      packs: {
+        credits_pack_small: {
+          title: "10 कॉस्मिक क्रेडिट्स",
+          subtitle: "अतिरिक्त टैरो स्प्रेड, AI प्रश्न या कुंडली मिलान के लिए उपयोगी",
+        },
+        credits_pack_medium: {
+          title: "30 कॉस्मिक क्रेडिट्स",
+          subtitle: "अतिरिक्त रीडिंग, AI पंडित चैट और मिलान के लिए बेहतरीन बचत",
+          badge: "सर्वश्रेष्ठ वैल्यू",
+        },
+        credits_pack_large: {
+          title: "75 कॉस्मिक क्रेडिट्स",
+          subtitle: "नियमित साधकों के लिए — हमेशा उपलब्ध, कोई एक्सपायरी नहीं",
+        },
+      } as Record<string, { title: string; subtitle: string; badge?: string }>,
+      reports: {
+        report_love_compatibility: {
+          title: "प्रेम एवं संबंध अनुकूलता रिपोर्ट",
+          subtitle: "शुक्र-मंगल संयोग, अष्टकूट गहराई, मांगलिक विश्लेषण व समय मार्गदर्शन।",
+        },
+        report_annual_forecast: {
+          title: "12-मासिक वैदिक एवं टैरो भविष्यफल",
+          subtitle: "सक्रिय महादशा, गुरु-शनि गोचर और मासिक शुभ समय का पूर्ण विश्लेषण।",
+        },
+      } as Record<string, { title: string; subtitle: string }>,
+    },
+    live: {
+      aiGuidedBadge: "AI-सहायित मार्गदर्शन",
+      remainingLabel: (remaining: number, limit: number) =>
+        `आज ${remaining}/${limit} मुफ्त लाइव संदेश शेष`,
+      limitModalTitle: "अतिरिक्त लाइव संदेश अनलॉक करें",
+      limitModalDesc:
+        "आपने आज की निशुल्क लाइव परामर्श संदेश सीमा पूरी कर ली है। +1 अतिरिक्त संदेश के लिए छोटा वीडियो देखें या 1 क्रेडिट उपयोग करें।",
+      videoIncomplete: "+1 लाइव संदेश अनलॉक करने के लिए कृपया वीडियो पूरा देखें।",
+      placeholder: "ज्योतिषी से अपना प्रश्न लिखें…",
+      creditsExhaustedMsg: "आज की सीमा पूरी हुई। जारी रखने के लिए अनलॉक करें।",
+    },
+    share: {
+      shareReadingBtn: "✦ रीडिंग साझा करें",
+      shareMatchBtn: "✦ मिलान परिणाम साझा करें",
+      storeChip: (credits: number, isPremium: boolean) =>
+        isPremium ? "✦ VIP" : credits > 0 ? `✦ ${credits}` : "✦ स्टोर",
+      storeChipA11y: "कॉस्मिक स्टोर और क्रेडिट्स खोलें",
+      loveUpsellEyebrow: "✦ गहन संबंध विश्लेषण",
+      loveUpsellTitle: "संपूर्ण प्रेम और संबंध अनुकूलता डोज़ियर अनलॉक करें",
+      loveUpsellBody:
+        "आपकी जन्मपत्रिका से शुक्र-मंगल सामंजस्य, मांगलिक संतुलन, महादशा समय और व्यावहारिक उपाय जानें।",
+      loveUpsellBtn: "कॉस्मिक स्टोर में देखें →",
+      annualUpsellEyebrow: "✦ 12-मासिक व्यक्तिगत भविष्यफल",
+      annualUpsellTitle: "12-मासिक वैदिक एवं टैरो रिपोर्ट अनलॉक करें",
+      annualUpsellBody:
+        "सक्रिय महादशा, गुरु-शनि गोचर और वर्ष के प्रमुख अवसरों का पूर्ण विश्लेषण पढ़ें।",
+      annualUpsellBtn: "रिपोर्ट देखें →",
+    },
+    loginPeek: {
+      orDivider: "या ईमेल OTP से जारी रखें",
+      continueGoogle: "Google के साथ जारी रखें",
+      googleSetupHint:
+        "इस बिल्ड में Google साइन-इन कॉन्फ़िगर नहीं है — कृपया नीचे ईमेल OTP से साइन इन करें।",
+      peekEyebrow: "आज का ब्रह्मांडीय झलक • पंचांग व राशिफल",
+      peekCtaHint: "पूर्ण कुंडली, टैरो और AI पंडित के लिए साइन इन करें।",
+    },
+  };
+
+  const hinglish = {
+    unlock: {
+      eyebrow: "✦ Cosmic Unlock",
+      creditUnit: (n: number) => `${n} ${n === 1 ? "Credit" : "Credits"}`,
+      useCreditDefault: (n: number) => `✦ 1 Credit Se Turant Unlock (${n} bache)`,
+      unlocking: "Unlock ho raha hai…",
+      watchVideoDefault: "+1 Free Ke Liye Chhota Video Dekhein",
+      preparingVideo: "Video load ho raha hai…",
+      visitStoreWithCredits: "Cosmic Store Kholen (Credits & Ad-Free)",
+      visitStoreNoCredits: "Credits Lein / Ad-Free Banein →",
+      maybeLater: "Baad Me",
+      videoIncomplete: "Unlock paane ke liye please video poora dekhein.",
+      videoUnavailable: "Abhi video available nahi hai, thodi der baad try karein.",
+    },
+    store: {
+      headerTitle: "Cosmic Store",
+      signInRequired: "Please pehle sign in karein taaki purchases aapke account se link ho sakein.",
+      reportLoadFailed: "Abhi aapki unlocked report load nahi ho saki.",
+      cosmicPassActive: "✦ COSMIC PASS ACTIVE",
+      sanctuaryWallet: "AAPKA SANCTUARY WALLET",
+      activeDesc: (aiLimit: number, formattedExpiry: string | null) =>
+        `Ad-free shanti, unlimited tarot spreads aur roz ${aiLimit} AI/Live sawaal active hain.${formattedExpiry ? ` Renews ${formattedExpiry}.` : ""}`,
+      walletDesc:
+        "Apni jyotish yatra ko aur gehra banayein — Cosmic Pass se ad-free banein ya flexible Credits rakhein.",
+      manageSubShort: "Google Play Me Subscription Manage Karein →",
+      playUnavailable:
+        "Is runtime par Google Play Billing abhi available nahi hai. Play Store Android build me purchases kaam karengi.",
+      cosmicPassSection: "COSMIC PASS • AD-FREE ANUBHAV",
+      cosmicPassHeading: "Cosmic Pass me sab kuch shamil hai",
+      perks: [
+        "Ad-Free Experience — banners aur interstitials turant hat jaate hain",
+        "Har din Unlimited Tarot Spreads (3-Card, Daily aur Yes/No)",
+        "Roz 50 AI Pandit/Live sawaal aur unlimited compatibility checks",
+      ],
+      fetchingPrice: "Play price load ho rahi hai…",
+      priceUnavailable: "Play price available nahi",
+      activeBadge: "Active",
+      subscribedBtn: "Subscribed",
+      startTrialBtn: "Free Trial Shuru Karein",
+      subscribeBtn: "Subscribe Karein",
+      autoRenewDisclosure:
+        "Payment aapke Google Play account se hota hai. Renewal se 24 ghante pehle cancel na karne par subscription auto-renew hota hai.",
+      manageBtnShort: "Subscription Manage Karein →",
+      creditPacksSection: "COSMIC CREDIT PACKS • NO EXPIRY",
+      pendingBtn: "Pending…",
+      addCreditsBtn: (credits: number) => `${credits} Credits Jodein`,
+      reportsSection: "PERSONALIZED VEDIC REPORTS • ONE-TIME",
+      unlockedBadge: "Unlocked",
+      lifetimeAccess: "Lifetime Access",
+      readReportBtn: "Report Padhein →",
+      unlockReportBtn: "Report Unlock Karein",
+      restoreBusy: "Purchases Restore ho rahi hain…",
+      restoreBtn: "Restore Purchases",
+      manageFullBtn: "Google Play Par Subscription Manage Karein",
+      dossierEyebrow: "✦ PERSONALIZED DOSSIER",
+      closeBtn: "Band Karein",
+      doneReadingBtn: "Padhna Poora Hua",
+      plans: {
+        monthly: {
+          title: "Monthly Cosmic Pass",
+          subtitle: "Ad-free experience + unlimited tarot & higher AI guidance limits",
+          period: "/ month",
+        },
+        annual: {
+          title: "Annual Cosmic Pass",
+          subtitle: "Monthly ke muqable 40%+ bachat — poora saal calm cosmic guidance",
+          period: "/ year",
+        },
+      } as Record<string, { title: string; subtitle: string; period: string }>,
+      packs: {
+        credits_pack_small: {
+          title: "10 Cosmic Credits",
+          subtitle: "Extra tarot spreads, AI sawaal ya Gun Milan checks ke liye",
+        },
+        credits_pack_medium: {
+          title: "30 Cosmic Credits",
+          subtitle: "Extra readings, AI Pandit chats aur compatibility checks par best value",
+          badge: "Best Value",
+        },
+        credits_pack_large: {
+          title: "75 Cosmic Credits",
+          subtitle: "Regular seekers ke liye sabse badiya pack — kabhi expire nahi hota",
+        },
+      } as Record<string, { title: string; subtitle: string; badge?: string }>,
+      reports: {
+        report_love_compatibility: {
+          title: "Love & Relationship Compatibility Report",
+          subtitle: "Venus-Mars synastry, Ashtakoota depth, Manglik balance aur timing insights.",
+        },
+        report_annual_forecast: {
+          title: "12-Month Personalized Vedic & Tarot Forecast",
+          subtitle: "Active Mahadasha, Jupiter-Saturn transit aur saal ke shubh maah ka vishleshan.",
+        },
+      } as Record<string, { title: string; subtitle: string }>,
+    },
+    live: {
+      aiGuidedBadge: "AI-Assisted Vedic Guidance",
+      remainingLabel: (remaining: number, limit: number) =>
+        `Aaj ${remaining}/${limit} free live messages bache hain`,
+      limitModalTitle: "Extra Live Consultation Message Unlock Karein",
+      limitModalDesc:
+        "Aaj ki free live messages limit poori ho chuki hai. +1 message ke liye chhota video dekhein ya 1 Credit use karein.",
+      videoIncomplete: "+1 live message unlock karne ke liye please video poora dekhein.",
+      placeholder: "Astrologer se apna sawaal likhein…",
+      creditsExhaustedMsg: "Daily live limit reached. Continue karne ke liye unlock karein.",
+    },
+    share: {
+      shareReadingBtn: "✦ Reading Share Karein",
+      shareMatchBtn: "✦ Match Score Share Karein",
+      storeChip: (credits: number, isPremium: boolean) =>
+        isPremium ? "✦ VIP" : credits > 0 ? `✦ ${credits}` : "✦ Store",
+      storeChipA11y: "Cosmic Store aur Credits kholein",
+      loveUpsellEyebrow: "✦ DEEP RELATIONSHIP DOSSIER",
+      loveUpsellTitle: "Apni Love & Relationship Compatibility Report Unlock Karein",
+      loveUpsellBody:
+        "Apni Kundli se Venus-Mars synastry, Manglik balance, Mahadasha timing aur calm remedies paayein.",
+      loveUpsellBtn: "Cosmic Store Dekhein →",
+      annualUpsellEyebrow: "✦ 12-MONTH FORECAST",
+      annualUpsellTitle: "Agle 12 Mahino Ki Vedic & Tarot Report Taiyar Hai",
+      annualUpsellBody:
+        "Active Mahadasha, Jupiter-Saturn transits aur career-life highlights unlock karein.",
+      annualUpsellBtn: "Report Unlock Karein →",
+    },
+    loginPeek: {
+      orDivider: "ya email OTP se continue karein",
+      continueGoogle: "Google Se Continue Karein",
+      googleSetupHint:
+        "Is build me Google Sign-In configured nahi hai — neeche Email OTP se sign in karein.",
+      peekEyebrow: "AAJ KA COSMIC PEEK • PANCHANG & HOROSCOPE",
+      peekCtaHint: "Poori Kundli, Tarot aur AI Pandit ke liye sign in karein.",
+    },
+  };
+
+  const english = {
+    unlock: {
+      eyebrow: "✦ Cosmic Unlock",
+      creditUnit: (n: number) => `${n} ${n === 1 ? "Credit" : "Credits"}`,
+      useCreditDefault: (n: number) => `✦ Use 1 Credit Instantly (${n} left)`,
+      unlocking: "Unlocking…",
+      watchVideoDefault: "Watch Short Video for +1 Free",
+      preparingVideo: "Preparing video…",
+      visitStoreWithCredits: "Visit Cosmic Store (Credits & Ad-Free)",
+      visitStoreNoCredits: "Get Credits / Go Ad-Free →",
+      maybeLater: "Maybe Later",
+      videoIncomplete: "Please finish watching the video to unlock this feature.",
+      videoUnavailable: "No video available right now, please try again shortly.",
+    },
+    store: {
+      headerTitle: "Cosmic Store",
+      signInRequired: "Please sign in first so purchases link to your account.",
+      reportLoadFailed: "Could not load your unlocked report right now.",
+      cosmicPassActive: "✦ COSMIC PASS ACTIVE",
+      sanctuaryWallet: "YOUR SANCTUARY WALLET",
+      activeDesc: (aiLimit: number, formattedExpiry: string | null) =>
+        `Ad-free calm, unlimited daily tarot spreads, and ${aiLimit} daily AI/Live questions are unlocked.${formattedExpiry ? ` Renews ${formattedExpiry}.` : ""}`,
+      walletDesc:
+        "Explore calm, optional ways to deepen your readings — go ad-free with Cosmic Pass or keep flexible Credits on hand.",
+      manageSubShort: "Manage Subscription in Google Play →",
+      playUnavailable:
+        "Google Play Billing is unavailable right now on this runtime. Store purchases work in the Play-enabled Android build.",
+      cosmicPassSection: "COSMIC PASS • AD-FREE SANCTUARY",
+      cosmicPassHeading: "Everything included in Cosmic Pass",
+      perks: [
+        "Ad-Free Experience — hides banners & interstitials immediately",
+        "Unlimited Tarot Spreads (3-Card, Daily & Yes/No) every day",
+        "50 Daily AI Pandit & Live messages plus unlimited compatibility checks",
+      ],
+      fetchingPrice: "Fetching Play price…",
+      priceUnavailable: "Play price unavailable",
+      activeBadge: "Active",
+      subscribedBtn: "Subscribed",
+      startTrialBtn: "Start Free Trial",
+      subscribeBtn: "Subscribe",
+      autoRenewDisclosure:
+        "Payment is charged to your Google Play account. Subscriptions auto-renew unless canceled at least 24 hours before renewal in Google Play.",
+      manageBtnShort: "Manage Subscription →",
+      creditPacksSection: "COSMIC CREDIT PACKS • NO EXPIRY",
+      pendingBtn: "Pending…",
+      addCreditsBtn: (credits: number) => `Add ${credits} Credits`,
+      reportsSection: "PERSONALIZED VEDIC REPORTS • ONE-TIME",
+      unlockedBadge: "Unlocked",
+      lifetimeAccess: "Lifetime Access",
+      readReportBtn: "Read Report →",
+      unlockReportBtn: "Unlock Report",
+      restoreBusy: "Restoring Purchases…",
+      restoreBtn: "Restore Purchases",
+      manageFullBtn: "Manage Subscription on Google Play",
+      dossierEyebrow: "✦ PERSONALIZED DOSSIER",
+      closeBtn: "Close",
+      doneReadingBtn: "Done Reading",
+      plans: {
+        monthly: {
+          title: "Monthly Cosmic Pass",
+          subtitle: "Full ad-free sanctuary + unlimited tarot & higher AI guidance limits",
+          period: "/ month",
+        },
+        annual: {
+          title: "Annual Cosmic Pass",
+          subtitle: "Best savings vs monthly — calm cosmic guidance all year long",
+          period: "/ year",
+        },
+      } as Record<string, { title: string; subtitle: string; period: string }>,
+      packs: {
+        credits_pack_small: {
+          title: "10 Cosmic Credits",
+          subtitle: "Ideal for extra tarot spreads, AI questions, or Gun Milan checks",
+        },
+        credits_pack_medium: {
+          title: "30 Cosmic Credits",
+          subtitle: "Popular balance for deep readings, AI Pandit chats, and compatibility",
+          badge: "Best Value",
+        },
+        credits_pack_large: {
+          title: "75 Cosmic Credits",
+          subtitle: "Highest value flexible pack for regular seekers — never expires",
+        },
+      } as Record<string, { title: string; subtitle: string; badge?: string }>,
+      reports: {
+        report_love_compatibility: {
+          title: "Love & Relationship Compatibility Report",
+          subtitle: "Deep Venus–Mars synastry, Ashtakoota insights, Manglik harmony, and relationship timing.",
+        },
+        report_annual_forecast: {
+          title: "12-Month Personalized Vedic & Tarot Forecast",
+          subtitle: "Dasha-aligned yearly outlook, Jupiter/Saturn transits, and monthly cosmic timing.",
+        },
+      } as Record<string, { title: string; subtitle: string }>,
+    },
+    live: {
+      aiGuidedBadge: "AI-Assisted Vedic Guidance",
+      remainingLabel: (remaining: number, limit: number) =>
+        `${remaining}/${limit} free live messages remaining today`,
+      limitModalTitle: "Unlock Extra Live Message",
+      limitModalDesc:
+        "You have reached today's free live consultation messages. Watch a short video for +1 message or use 1 Cosmic Credit.",
+      videoIncomplete: "Please finish watching the video to unlock +1 live message.",
+      placeholder: "Write your question to the astrologer…",
+      creditsExhaustedMsg: "Daily live message limit reached. Unlock below to continue.",
+    },
+    share: {
+      shareReadingBtn: "✦ Share Reading",
+      shareMatchBtn: "✦ Share Match Result",
+      storeChip: (credits: number, isPremium: boolean) =>
+        isPremium ? "✦ VIP" : credits > 0 ? `✦ ${credits}` : "✦ Store",
+      storeChipA11y: "Open Cosmic Store and Credits",
+      loveUpsellEyebrow: "✦ DEEP RELATIONSHIP DOSSIER",
+      loveUpsellTitle: "Unlock Your Love & Relationship Compatibility Report",
+      loveUpsellBody:
+        "Explore your natal Venus–Mars synastry, Manglik balance, Mahadasha timing, and calm remedies.",
+      loveUpsellBtn: "View in Cosmic Store →",
+      annualUpsellEyebrow: "✦ 12-MONTH FORECAST",
+      annualUpsellTitle: "Unlock Your 12-Month Vedic & Tarot Outlook",
+      annualUpsellBody:
+        "Reveal your active Mahadasha narrative, Jupiter & Saturn transits, and key milestones.",
+      annualUpsellBtn: "Unlock Annual Report →",
+    },
+    loginPeek: {
+      orDivider: "or continue with email OTP",
+      continueGoogle: "Continue with Google",
+      googleSetupHint:
+        "Google Sign-In requires OAuth Client IDs in mobile/.env. Use Email OTP below to sign in right away.",
+      peekEyebrow: "TODAY'S COSMIC PEEK • PANCHANG & HOROSCOPE",
+      peekCtaHint: "Sign in to unlock your full birth chart, tarot & AI Pandit.",
+    },
+  };
+
+  if (language === "Hindi") return hindi;
+  if (language === "Hinglish") return hinglish;
+  return english;
+}

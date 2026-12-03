@@ -151,6 +151,7 @@ export type SystemHealthResponse = {
     freeTarotPerMode: number;
     freeMatchDaily: number;
     freeAiDaily: number;
+    freeLiveDaily: number;
     premiumAiDaily: number;
     catalogSkus: string[];
   };
@@ -314,6 +315,7 @@ export type AppRuntimeConfigShape = {
   freeTarotPerMode: number;
   freeMatchDaily: number;
   freeAiDaily: number;
+  freeLiveDaily: number;
   premiumAiDaily: number;
   adsEnabledGlobal: boolean;
   bannerAdsEnabled: boolean;

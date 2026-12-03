@@ -18,6 +18,7 @@ export type RuntimeConfigShape = {
   freeTarotPerMode: number;
   freeMatchDaily: number;
   freeAiDaily: number;
+  freeLiveDaily: number;
   premiumAiDaily: number;
   adsEnabledGlobal: boolean;
   bannerAdsEnabled: boolean;
@@ -38,6 +39,7 @@ export const DEFAULT_RUNTIME_CONFIG: RuntimeConfigShape = {
   freeTarotPerMode: 3,
   freeMatchDaily: 2,
   freeAiDaily: 5,
+  freeLiveDaily: 5,
   premiumAiDaily: 50,
   adsEnabledGlobal: true,
   bannerAdsEnabled: true,
@@ -94,6 +96,7 @@ export async function getRuntimeConfig(): Promise<RuntimeConfigShape> {
       freeTarotPerMode: doc.freeTarotPerMode ?? DEFAULT_RUNTIME_CONFIG.freeTarotPerMode,
       freeMatchDaily: doc.freeMatchDaily ?? DEFAULT_RUNTIME_CONFIG.freeMatchDaily,
       freeAiDaily: doc.freeAiDaily ?? DEFAULT_RUNTIME_CONFIG.freeAiDaily,
+      freeLiveDaily: doc.freeLiveDaily ?? DEFAULT_RUNTIME_CONFIG.freeLiveDaily,
       premiumAiDaily: doc.premiumAiDaily ?? DEFAULT_RUNTIME_CONFIG.premiumAiDaily,
       adsEnabledGlobal: doc.adsEnabledGlobal ?? DEFAULT_RUNTIME_CONFIG.adsEnabledGlobal,
       bannerAdsEnabled: doc.bannerAdsEnabled ?? DEFAULT_RUNTIME_CONFIG.bannerAdsEnabled,
@@ -185,7 +188,7 @@ export async function recordCreditLedger(params: {
   delta: number;
   balanceAfter?: number;
   kind: "purchase" | "spend" | "admin_adjust" | "promo";
-  feature?: "tarot" | "match" | "ai_chat" | "other";
+  feature?: "tarot" | "match" | "ai_chat" | "live" | "other";
   sku?: string;
   referenceId?: string;
   reason?: string;
@@ -214,9 +217,10 @@ export async function recordMonetizationEvent(params: {
     | "paywall_hit"
     | "match_check"
     | "tarot_draw"
-    | "ai_question";
+    | "ai_question"
+    | "live_message";
   format?: "banner" | "interstitial" | "rewarded";
-  feature?: "tarot" | "match" | "ai_chat" | "horoscope" | "store";
+  feature?: "tarot" | "match" | "ai_chat" | "live" | "horoscope" | "store";
   mode?: string;
   screen?: string;
   platform?: string;
@@ -406,6 +410,7 @@ monetizationRouter.get(
       freeTarotPerMode: cfg.freeTarotPerMode,
       freeMatchDaily: cfg.freeMatchDaily,
       freeAiDaily: cfg.freeAiDaily,
+      freeLiveDaily: cfg.freeLiveDaily,
       premiumAiDaily: cfg.premiumAiDaily,
       adsEnabledGlobal: cfg.adsEnabledGlobal,
       bannerAdsEnabled: cfg.bannerAdsEnabled,
@@ -434,7 +439,7 @@ monetizationRouter.post(
           "ad_interstitial_skipped",
         ]),
         format: z.enum(["banner", "interstitial", "rewarded"]).optional(),
-        feature: z.enum(["tarot", "match", "ai_chat", "horoscope", "store"]).optional(),
+        feature: z.enum(["tarot", "match", "ai_chat", "live", "horoscope", "store"]).optional(),
         screen: z.string().trim().max(60).optional(),
         platform: z.enum(["android", "ios", "web"]).optional(),
         reason: z.string().trim().max(120).optional(),

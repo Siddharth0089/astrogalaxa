@@ -22,9 +22,24 @@ export type BillingEntitlements = {
   isAdFreeUser: boolean;
   aiDailyLimit: number;
   freeLimits?: {
+    tarotPerMode?: number;
+    compatibilityDaily?: number;
+    aiChatDaily?: number;
+    liveChatDaily?: number;
     tarotDailySpreadUsed?: boolean;
     kundliDailyMatchUsed?: number;
     kundliDailyMatchLimit?: number;
+  };
+  dailyUsage?: {
+    matchUsed: number;
+    matchLimit: number;
+    matchRemaining: number;
+    aiUsed: number;
+    aiLimit: number;
+    aiRemaining: number;
+    liveUsed: number;
+    liveLimit: number;
+    liveRemaining: number;
   };
 };
 

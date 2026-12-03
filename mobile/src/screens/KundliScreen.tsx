@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { adManager } from "../ads/AdManager";
+import { useEntitlements } from "../billing/EntitlementService";
 import { Button } from "../components/Button";
 import { ChartStyleMode, ChartVariant, LagnaChart } from "../components/LagnaChart";
 import { PlanetsTable } from "../components/PlanetsTable";
@@ -15,7 +16,7 @@ import {
   HOUSE_MEANINGS,
   PLANET_MEANINGS,
 } from "../theme/astroGuide";
-import { formatTitleCase, getCopy } from "../theme/i18n";
+import { formatTitleCase, getCopy, getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
 const SIGN_LORDS: Record<string, string> = {
@@ -82,6 +83,10 @@ export function KundliScreen({
   onNavigate: (s: Screen) => void;
 }) {
   const t = getCopy(language).kundli;
+  const sc = getMonetizationCopy(language).share;
+  const mc = getMonetizationCopy(language).store;
+  const { unlockedReports } = useEntitlements();
+  const hasAnnualReport = unlockedReports.includes("report_annual_forecast");
   const [tab, setTab] = useState<"Chart" | "Planets" | "Match" | "Insights" | "Dasha">("Chart");
   const [chartType, setChartType] = useState<ChartVariant>("lagna");
   const [chartStyle, setChartStyle] = useState<ChartStyleMode>("north");
@@ -874,6 +879,39 @@ export function KundliScreen({
                 </Text>
               </View>
             ))}
+          </View>
+
+          <View
+            style={{
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: "rgba(243, 197, 86, 0.36)",
+              backgroundColor: "rgba(243, 197, 86, 0.08)",
+              padding: 18,
+              gap: 10,
+            }}
+          >
+            <Text
+              style={{
+                color: C.gold,
+                fontSize: 11,
+                fontWeight: "700",
+                letterSpacing: 1.4,
+                textTransform: "uppercase",
+              }}
+            >
+              {sc.annualUpsellEyebrow}
+            </Text>
+            <Text style={{ color: "#F6E7B8", fontSize: 16, fontWeight: "700" }}>
+              {sc.annualUpsellTitle}
+            </Text>
+            <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
+              {sc.annualUpsellBody}
+            </Text>
+            <Button
+              label={hasAnnualReport ? mc.readReportBtn : sc.annualUpsellBtn}
+              onPress={() => onNavigate("store")}
+            />
           </View>
         </View>
       ) : (

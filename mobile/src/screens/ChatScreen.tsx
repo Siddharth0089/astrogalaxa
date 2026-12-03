@@ -17,7 +17,7 @@ import { FeatureQuotaSnapshot, quotaManager } from "../ads/QuotaManager";
 import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
 import { entitlementService } from "../billing/EntitlementService";
 import { C, disclaimer } from "../theme/colors";
-import { formatTitleCase, getCopy } from "../theme/i18n";
+import { formatTitleCase, getCopy, getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 import { KundliData, Language, NameSign, Screen } from "../types";
 
@@ -708,10 +708,9 @@ export function ChatScreen({
 
       <RewardedUnlockModal
         visible={unlockOpen}
+        language={language}
         title="Unlock Extra AI Question"
         description="You have reached today's free AI Pandit questions. Watch a short video for +1 free question or use 1 Cosmic Credit immediately."
-        primaryLabel="Watch Short Video for +1 Free"
-        dismissLabel="Maybe Later"
         loading={unlockBusy}
         statusMessage={unlockMsg}
         onConfirm={() => {
@@ -737,14 +736,12 @@ export function ChatScreen({
             },
             onAdDismissedWithoutReward: () => {
               setUnlockBusy(false);
-              setUnlockMsg(
-                "Please finish watching the video to unlock +1 AI question.",
-              );
+              setUnlockMsg(getMonetizationCopy(language).unlock.videoIncomplete);
             },
             onAdUnavailable: (reason) => {
               setUnlockBusy(false);
               setUnlockMsg(
-                reason || "No video available right now, please try again shortly",
+                reason || getMonetizationCopy(language).unlock.videoUnavailable,
               );
             },
           });

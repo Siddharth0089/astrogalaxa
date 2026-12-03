@@ -68,4 +68,26 @@ describe("QuotaManager", () => {
     const snap = await manager.getSnapshot("ai_question", "u2");
     expect(snap.unlimited).toBe(true);
   });
+
+  it("tracks live_message daily quota and syncs server usage snapshots", async () => {
+    const manager = new QuotaManager({
+      storage: createMemoryStorage(),
+      now: () => new Date("2026-12-03T11:00:00"),
+    });
+
+    await manager.syncServerSnapshot(
+      {
+        live_message: { usedToday: 4, freeLimit: 5, bonusCreditsToday: 0 },
+      },
+      "u3",
+    );
+
+    const before = await manager.getSnapshot("live_message", "u3");
+    expect(before.remainingToday).toBe(1);
+    await manager.consumeCredit("live_message", "u3");
+    expect(await manager.canConsume("live_message", "u3")).toBe(false);
+
+    await manager.grantBonusCredit("live_message", 1, "u3");
+    expect(await manager.canConsume("live_message", "u3")).toBe(true);
+  });
 });

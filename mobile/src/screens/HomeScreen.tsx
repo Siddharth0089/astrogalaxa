@@ -6,8 +6,9 @@ import { Horoscope, Language, NameSign, PanchangData, Screen } from "../types";
 import { apiRequest } from "../../session";
 import { C, disclaimer } from "../theme/colors";
 import { AppBannerAd } from "../ads/AppBannerAd";
+import { useEntitlements } from "../billing/EntitlementService";
 import { PANCHANG_GUIDE } from "../theme/astroGuide";
-import { getCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
 export function HomeScreen({
@@ -35,7 +36,9 @@ export function HomeScreen({
 }) {
   const [panchang, setPanchang] = useState<PanchangData | null>(null);
   const [showPanchangGuide, setShowPanchangGuide] = useState(false);
+  const { creditsBalance, isPremium } = useEntitlements();
   const t = getCopy(language);
+  const sc = getMonetizationCopy(language).share;
 
   useEffect(() => {
     if (!token) return;
@@ -59,7 +62,7 @@ export function HomeScreen({
       >
       {/* Top Greeting & Modern Celestial Profile Button */}
       <View style={s.homeTop}>
-        <View style={{ flex: 1, paddingRight: 12 }}>
+        <View style={{ flex: 1, paddingRight: 8 }}>
           <Text style={s.date}>
             {new Intl.DateTimeFormat(language === "Hindi" ? "hi-IN" : "en-US", {
               weekday: "long",
@@ -69,48 +72,79 @@ export function HomeScreen({
           </Text>
           <Text style={s.title}>{t.greeting(name)}</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.nav.chat}
-          onPress={() => onNavigate("chat")}
-          style={{
-            height: 40,
-            paddingHorizontal: 14,
-            borderRadius: 20,
-            flexDirection: "row",
-            gap: 6,
-            backgroundColor: "rgba(243, 197, 86, 0.14)",
-            borderWidth: 1.5,
-            borderColor: "rgba(243, 197, 86, 0.65)",
-            alignItems: "center",
-            justifyContent: "center",
-            shadowColor: C.gold,
-            shadowOffset: { width: 0, height: 0 },
-            shadowOpacity: 0.35,
-            shadowRadius: 8,
-            elevation: 4,
-          }}
-        >
-          <Svg width={15} height={15} viewBox="0 0 24 24">
-            <Path
-              d="M12 3L14.2 9.8L21 12L14.2 14.2L12 21L9.8 14.2L3 12L9.8 9.8L12 3Z"
-              stroke={C.gold}
-              strokeWidth={1.8}
-              strokeLinejoin="round"
-              fill="rgba(243, 197, 86, 0.28)"
-            />
-          </Svg>
-          <Text
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={sc.storeChipA11y}
+            onPress={() => onNavigate("store")}
             style={{
-              color: "#F6E7B8",
-              fontWeight: "700",
-              fontSize: 13,
-              letterSpacing: 0.3,
+              height: 36,
+              paddingHorizontal: 11,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: isPremium
+                ? "rgba(127, 224, 168, 0.5)"
+                : "rgba(243, 197, 86, 0.45)",
+              backgroundColor: isPremium
+                ? "rgba(127, 224, 168, 0.14)"
+                : "rgba(243, 197, 86, 0.1)",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            {t.nav.chat}
-          </Text>
-        </Pressable>
+            <Text
+              style={{
+                color: isPremium ? "#7FE0A8" : "#F6E7B8",
+                fontWeight: "700",
+                fontSize: 12,
+              }}
+            >
+              {sc.storeChip(creditsBalance, isPremium)}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t.nav.chat}
+            onPress={() => onNavigate("chat")}
+            style={{
+              height: 40,
+              paddingHorizontal: 13,
+              borderRadius: 20,
+              flexDirection: "row",
+              gap: 6,
+              backgroundColor: "rgba(243, 197, 86, 0.14)",
+              borderWidth: 1.5,
+              borderColor: "rgba(243, 197, 86, 0.65)",
+              alignItems: "center",
+              justifyContent: "center",
+              shadowColor: C.gold,
+              shadowOffset: { width: 0, height: 0 },
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 4,
+            }}
+          >
+            <Svg width={15} height={15} viewBox="0 0 24 24">
+              <Path
+                d="M12 3L14.2 9.8L21 12L14.2 14.2L12 21L9.8 14.2L3 12L9.8 9.8L12 3Z"
+                stroke={C.gold}
+                strokeWidth={1.8}
+                strokeLinejoin="round"
+                fill="rgba(243, 197, 86, 0.28)"
+              />
+            </Svg>
+            <Text
+              style={{
+                color: "#F6E7B8",
+                fontWeight: "700",
+                fontSize: 13,
+                letterSpacing: 0.3,
+              }}
+            >
+              {t.nav.chat}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Celestial Identity Card */}

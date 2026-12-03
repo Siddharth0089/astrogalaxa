@@ -594,6 +594,13 @@ export function RevenueView({ onNotify }: { onNotify: (msg: string) => void }) {
                 value={config.freeAiDaily}
                 onChange={(e) => setConfig({ ...config, freeAiDaily: Number(e.target.value) })}
               />
+              <label className="subtle">Free Live Chat Messages / Day</label>
+              <input
+                className="input"
+                type="number"
+                value={config.freeLiveDaily ?? 5}
+                onChange={(e) => setConfig({ ...config, freeLiveDaily: Number(e.target.value) })}
+              />
               <label className="subtle">Cosmic Pass AI Questions / Day</label>
               <input
                 className="input"

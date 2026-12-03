@@ -12,11 +12,18 @@ import {
   View,
 } from "react-native";
 import { io, Socket } from "socket.io-client";
+import { adManager } from "../ads/AdManager";
+import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
+import { FeatureQuotaSnapshot, quotaManager } from "../ads/QuotaManager";
+import { RewardedUnlockModal } from "../ads/RewardedUnlockModal";
+import { entitlementService, useEntitlements } from "../billing/EntitlementService";
 import { Button } from "../components/Button";
 import { Astrologer, Language, Screen } from "../types";
-import { apiRequest, getAccessToken, getSocketUrl } from "../../session";
+import { ApiError, apiRequest, getAccessToken, getSocketUrl } from "../../session";
 import { C, disclaimer } from "../theme/colors";
+import { getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
+import { maybeRequestStoreReview } from "../utils/storeReview";
 
 type LiveMessage = {
   _id?: string;
@@ -28,12 +35,23 @@ type LiveMessage = {
 export function LiveScreen({
   authenticated,
   language = "English",
+  userScope = "default",
   onNavigate,
 }: {
   authenticated: boolean;
   language?: Language;
+  userScope?: string;
   onNavigate: (s: Screen) => void;
 }) {
+  const lc = getMonetizationCopy(language).live;
+  const uc = getMonetizationCopy(language).unlock;
+  const { isPremium } = useEntitlements();
+  const [adFree, setAdFree] = useState(getIsAdFreeUser);
+  const [liveQuota, setLiveQuota] = useState<FeatureQuotaSnapshot | null>(null);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockMsg, setUnlockMsg] = useState("");
+  const pendingTextRef = useRef<string | null>(null);
   const [filter, setFilter] = useState("All");
   const [items, setItems] = useState<Astrologer[]>([]);
   const [shareKundli, setShareKundli] = useState(true);
@@ -120,6 +138,15 @@ export function LiveScreen({
     return () => sub.remove();
   }, [threadId]);
 
+  useEffect(() => {
+    const unsub = subscribeAdFreeUser((next) => {
+      setAdFree(next);
+      void quotaManager.getSnapshot("live_message", userScope).then(setLiveQuota);
+    });
+    void quotaManager.getSnapshot("live_message", userScope).then(setLiveQuota);
+    return unsub;
+  }, [userScope]);
+
   const startSession = async (expert: Astrologer) => {
     if (connectingId) return;
     setConnectingId(expert._id);
@@ -143,16 +170,33 @@ export function LiveScreen({
     }
   };
 
-  const sendLiveMessage = async () => {
-    if (!threadId || !inputText.trim() || sending) return;
-    const text = inputText.trim();
+  const sendLiveMessage = async (
+    overrideText?: string,
+    bypassAdLimit = false,
+    useCredit = false,
+  ) => {
+    const text = (overrideText ?? inputText).trim();
+    if (!threadId || !text || sending) return;
+
+    if (!bypassAdLimit && !useCredit) {
+      const snap = await quotaManager.getSnapshot("live_message", userScope);
+      setLiveQuota(snap);
+      if (!snap.unlimited && snap.remainingToday <= 0 && !isPremium) {
+        pendingTextRef.current = text;
+        setUnlockMsg("");
+        setUnlockOpen(true);
+        return;
+      }
+    }
+
     const clientMsgId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setInputText("");
+    if (!overrideText) setInputText("");
     setSending(true);
+    setError("");
     try {
       const res = await apiRequest(
         `/astrologers/threads/${threadId}/messages`,
-        { text, clientMsgId },
+        { text, clientMsgId, ...(useCredit ? { useCredit: true } : {}) },
         true,
         "POST",
       );
@@ -165,8 +209,21 @@ export function LiveScreen({
         }
         return next;
       });
+      if (useCredit) {
+        void entitlementService.refresh(userScope);
+      } else {
+        const updated = await quotaManager.consumeCredit("live_message", userScope);
+        setLiveQuota(updated);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not deliver message.");
+      if (e instanceof ApiError && e.status === 429) {
+        if (!overrideText) setInputText(text);
+        pendingTextRef.current = text;
+        setUnlockMsg(e.message || lc.creditsExhaustedMsg);
+        setUnlockOpen(true);
+      } else {
+        setError(e instanceof Error ? e.message : "Could not deliver message.");
+      }
     } finally {
       setSending(false);
     }
@@ -187,6 +244,9 @@ export function LiveScreen({
       setMessages([]);
       setRatingPrompt(false);
       setRetry((x) => x + 1);
+      if (submitRating && submitRating >= 5) {
+        void maybeRequestStoreReview();
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not close session.");
     } finally {
@@ -221,8 +281,16 @@ export function LiveScreen({
               {activeExpert.name}
             </Text>
             <Text style={{ color: "#7FE0A8", fontSize: 11, fontWeight: "600" }}>
-              ● Free Live Session · {language}
+              ● {lc.aiGuidedBadge} · {language}
             </Text>
+            {!adFree && !isPremium && liveQuota && (
+              <Text style={{ color: C.secondary, fontSize: 10.5 }}>
+                {lc.remainingLabel(
+                  liveQuota.remainingToday,
+                  liveQuota.freeLimit + liveQuota.bonusCreditsToday,
+                )}
+              </Text>
+            )}
           </View>
           <Pressable
             onPress={() => setRatingPrompt(true)}
@@ -333,7 +401,7 @@ export function LiveScreen({
           <TextInput
             value={inputText}
             onChangeText={setInputText}
-            placeholder="Write your question to the astrologer…"
+            placeholder={lc.placeholder}
             placeholderTextColor={C.muted}
             style={s.composeInput}
             onSubmitEditing={() => void sendLiveMessage()}
@@ -348,6 +416,65 @@ export function LiveScreen({
           </Pressable>
         </View>
         </View>
+
+        <RewardedUnlockModal
+          visible={unlockOpen}
+          language={language}
+          title={lc.limitModalTitle}
+          description={lc.limitModalDesc}
+          loading={unlockBusy}
+          statusMessage={unlockMsg}
+          onConfirm={() => {
+            if (unlockBusy) return;
+            setUnlockBusy(true);
+            setUnlockMsg("");
+            void adManager.showRewardedAd({
+              onRewardEarned: async () => {
+                const updated = await quotaManager.grantBonusCredit(
+                  "live_message",
+                  1,
+                  userScope,
+                );
+                setLiveQuota(updated);
+                setUnlockBusy(false);
+                setUnlockOpen(false);
+                const queued = pendingTextRef.current;
+                pendingTextRef.current = null;
+                if (queued) {
+                  if (queued === inputText.trim()) setInputText("");
+                  void sendLiveMessage(queued, true, false);
+                }
+              },
+              onAdDismissedWithoutReward: () => {
+                setUnlockBusy(false);
+                setUnlockMsg(lc.videoIncomplete);
+              },
+              onAdUnavailable: (reason) => {
+                setUnlockBusy(false);
+                setUnlockMsg(reason || uc.videoUnavailable);
+              },
+            });
+          }}
+          onUseCredit={() => {
+            setUnlockBusy(false);
+            setUnlockOpen(false);
+            const queued = pendingTextRef.current;
+            pendingTextRef.current = null;
+            if (queued) {
+              if (queued === inputText.trim()) setInputText("");
+              void sendLiveMessage(queued, true, true);
+            }
+          }}
+          onOpenStore={() => {
+            setUnlockBusy(false);
+            setUnlockOpen(false);
+            onNavigate("store");
+          }}
+          onDismiss={() => {
+            setUnlockBusy(false);
+            setUnlockOpen(false);
+          }}
+        />
       </KeyboardAvoidingView>
     );
   }
@@ -373,7 +500,7 @@ export function LiveScreen({
       </View>
       <Text style={s.title}>Talk to an Astrologer</Text>
       <Text style={s.sub}>
-        Free verified Vedic guidance sessions. Real-time messaging with optional Natal Chart sharing.
+        Free verified {lc.aiGuidedBadge.toLowerCase()} sessions. Real-time messaging with optional Natal Chart sharing.
       </Text>
 
       <View

@@ -91,6 +91,13 @@ authRouter.post(
       .object({ email: z.string().email().max(254) })
       .parse(req.body);
     const normalized = email.toLowerCase();
+    if (
+      env.PLAY_REVIEW_EMAIL &&
+      env.PLAY_REVIEW_OTP &&
+      normalized === env.PLAY_REVIEW_EMAIL.trim().toLowerCase()
+    ) {
+      return ok(res, { resendAfterSeconds: 60, expiresInSeconds: 600 });
+    }
     const now = Date.now();
     const hour = Math.floor(now / 3600000);
     const limitKey = crypto.createHmac("sha256", env.OTP_HMAC_SECRET).update(`otp-request:${normalized}:${hour}`).digest("hex");
@@ -165,6 +172,37 @@ authRouter.post(
       .object({ email: z.string().email(), code: z.string().regex(/^\d{6}$/) })
       .merge(authBody)
       .parse(req.body);
+    const normalizedEmail = email.toLowerCase();
+    const isReviewerDemo = Boolean(
+      env.PLAY_REVIEW_EMAIL &&
+        env.PLAY_REVIEW_OTP &&
+        normalizedEmail === env.PLAY_REVIEW_EMAIL.trim().toLowerCase(),
+    );
+
+    if (isReviewerDemo) {
+      if (!secureEquals(code, env.PLAY_REVIEW_OTP!)) {
+        throw new AppError(400, "OTP_INVALID", "That code is incorrect");
+      }
+      let demoUser = await User.findOne({ email: normalizedEmail });
+      if (demoUser?.suspendedAt) {
+        throw new AppError(403, "ACCOUNT_SUSPENDED", "Your account has been suspended. Please contact support.");
+      }
+      const isNewDemo = !demoUser;
+      if (!demoUser) {
+        demoUser = await User.create({
+          email: normalizedEmail,
+          emailVerified: true,
+          role: "user",
+          creditsBalance: 2,
+        });
+      } else {
+        demoUser.emailVerified = true;
+        await demoUser.save();
+      }
+      const demoTokens = await issue(demoUser, deviceId, platform);
+      return ok(res, { ...demoTokens, isNewUser: isNewDemo });
+    }
+
     const challenge = await OtpChallenge.findOneAndUpdate({
       email: email.toLowerCase(),
       consumedAt: null,
@@ -183,7 +221,6 @@ authRouter.post(
       throw new AppError(400, "OTP_INVALID", "That code is incorrect");
     const consumed = await OtpChallenge.updateOne({ _id: challenge._id, codeHash: challenge.codeHash, consumedAt: null, expiresAt: { $gt: new Date() } }, { $set: { consumedAt: new Date() } });
     if (consumed.modifiedCount !== 1) throw new AppError(400, "OTP_EXPIRED", "That code has expired");
-    const normalizedEmail = email.toLowerCase();
     const shouldPromoteAdmin = isAllowlistedAdminEmail(normalizedEmail);
     let user = await User.findOne({ email: normalizedEmail });
     if (user?.suspendedAt) {

@@ -11,12 +11,63 @@ export function installEntitlementBackendSync(): void {
     if (!getAccessToken()) {
       return entitlementService.getSnapshot();
     }
-    return (await apiRequest(
+    const res = (await apiRequest(
       "/billing/entitlements",
       undefined,
       true,
       "GET",
     )) as BillingEntitlements;
+
+    const freeMatch = res.freeLimits?.compatibilityDaily;
+    const freeAi = res.freeLimits?.aiChatDaily;
+    const freeLive = res.freeLimits?.liveChatDaily;
+    const usage = res.dailyUsage;
+
+    if (usage || res.freeLimits) {
+      await quotaManager.syncServerSnapshot(
+        {
+          compatibility_check: {
+            ...(typeof freeMatch === "number" ? { freeLimit: freeMatch } : {}),
+            ...(usage
+              ? {
+                  usedToday: usage.matchUsed,
+                  bonusCreditsToday:
+                    typeof freeMatch === "number" && !res.isPremium
+                      ? Math.max(0, usage.matchLimit - freeMatch)
+                      : 0,
+                }
+              : {}),
+          },
+          ai_question: {
+            ...(typeof freeAi === "number" ? { freeLimit: freeAi } : {}),
+            ...(usage
+              ? {
+                  usedToday: usage.aiUsed,
+                  bonusCreditsToday:
+                    typeof freeAi === "number"
+                      ? Math.max(0, usage.aiLimit - freeAi)
+                      : 0,
+                }
+              : {}),
+          },
+          live_message: {
+            ...(typeof freeLive === "number" ? { freeLimit: freeLive } : {}),
+            ...(usage
+              ? {
+                  usedToday: usage.liveUsed,
+                  bonusCreditsToday:
+                    typeof freeLive === "number"
+                      ? Math.max(0, usage.liveLimit - freeLive)
+                      : 0,
+                }
+              : {}),
+          },
+        },
+        entitlementService.getUserScope(),
+      );
+    }
+
+    return res;
   });
 
   adManager.setAdEventReporter(async (payload) => {
@@ -46,6 +97,7 @@ export async function syncMonetizationRuntimeConfig(): Promise<void> {
     )) as {
       freeMatchDaily?: number;
       freeAiDaily?: number;
+      freeLiveDaily?: number;
       adsEnabledGlobal?: boolean;
       bannerAdsEnabled?: boolean;
       interstitialAdsEnabled?: boolean;
@@ -73,6 +125,9 @@ export async function syncMonetizationRuntimeConfig(): Promise<void> {
         : {}),
       ...(typeof cfg.freeAiDaily === "number"
         ? { ai_question: cfg.freeAiDaily }
+        : {}),
+      ...(typeof cfg.freeLiveDaily === "number"
+        ? { live_message: cfg.freeLiveDaily }
         : {}),
     });
   } catch {

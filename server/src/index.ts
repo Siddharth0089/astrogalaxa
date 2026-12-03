@@ -158,31 +158,45 @@ if (adminStaticDir) {
   });
 }
 
-app.use(
-  '/docs',
-  swaggerUi.serve,
-  swaggerUi.setup({
-    openapi: '3.0.3',
-    info: { title: 'Astro Galaxa API', version: '1.0.0' },
-    paths: {
-      '/api/v1/health': { get: { summary: 'Liveness probe' } },
-      '/api/v1/ready': { get: { summary: 'Readiness probe' } },
-      '/api/v1/auth/otp/request': { post: { summary: 'Request email OTP' } },
-      '/api/v1/auth/otp/verify': { post: { summary: 'Verify email OTP' } },
-      '/api/v1/users/me': { get: { summary: 'Get profile' }, patch: { summary: 'Update profile' }, delete: { summary: 'Delete account' } },
-      '/api/v1/users/me/export': { get: { summary: 'Export user data' } },
-      '/api/v1/users/me/device-token': { post: { summary: 'Register push device token' } },
-      '/api/v1/kundli': { get: { summary: 'Get Sidereal Kundli' } },
-      '/api/v1/kundli/match': { post: { summary: 'Calculate 36-point Gun Milan match' } },
-      '/api/v1/panchang/today': { get: { summary: 'Get today Vedic Panchang' } },
-      '/api/v1/tarot/cards': { get: { summary: 'Fetch shuffled/filtered Tarot deck IDs' } },
-      '/api/v1/tarot/readings': { get: { summary: 'List readings' }, post: { summary: 'Draw & interpret reading' } },
-      '/api/v1/astrologers': { get: { summary: 'List verified free astrologers' } },
-      '/api/v1/astrologers/{id}/connect': { post: { summary: 'Start or resume free live consultation session' } },
-      '/api/v1/cron/daily-push': { post: { summary: 'Trigger scheduled daily horoscope push sweep (requires x-cron-secret)' } },
-    },
-  }),
-);
+app.get('/privacy', (_req, res) => {
+  const email = env.LEGAL_SUPPORT_EMAIL || 'support@astrogalaxa.com';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Privacy Policy — Astro Galaxa</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;background:#0a0910;color:#f3f2f6}h1,h2{color:#e8b64c}a{color:#e8b64c}</style></head><body><h1>Astro Galaxa Privacy Policy</h1><p>Effective Date: 2026-12-03</p><h2>1. Data We Collect</h2><p>We collect your email address (and optional Google Sign-In profile), display name, language preference, optional birth date/time/city coordinates to calculate Vedic astrology charts, Tarot journal entries, AI/guide consultation messages, device push tokens, and Google Play order/purchase tokens for purchase verification and anti-fraud.</p><h2>2. Advertising &amp; Consent (Google AdMob)</h2><p>Free users may view Google AdMob ads (Adaptive Banners, frequency-capped Interstitials, and opt-in Rewarded Videos). Google AdMob may process your Android Advertising ID (AD_ID) and coarse diagnostic signals according to your User Messaging Platform (UMP) consent choice. You can change ad privacy preferences anytime inside Profile &rarr; Ad Privacy. Cosmic Pass subscribers do not receive ads.</p><h2>3. AI-Assisted Features</h2><p>Relevant chart placements and conversation prompts are processed securely to deliver Tarot and Vedic guidance. Personal birth data is never sold to third parties.</p><h2>4. Data Export &amp; Account Deletion</h2><p>You can export all your personal data (JSON) or permanently delete your account and associated records anytime inside Profile &amp; Settings in the app, or contact <a href="mailto:${email}">${email}</a>.</p></body></html>`);
+});
+
+app.get('/terms', (_req, res) => {
+  const email = env.LEGAL_SUPPORT_EMAIL || 'support@astrogalaxa.com';
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(`<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Terms of Service — Astro Galaxa</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6;background:#0a0910;color:#f3f2f6}h1,h2{color:#e8b64c}a{color:#e8b64c}</style></head><body><h1>Astro Galaxa Terms of Service</h1><p>Effective Date: 2026-12-03</p><h2>1. Guidance &amp; Entertainment Notice</h2><p>Astro Galaxa Kundli charts, Daily Horoscopes, Gun Milan compatibility scores, Tarot readings, and AI-assisted guidance are provided for reflection and entertainment and are not substitutes for medical, legal, psychological, or financial advice.</p><h2>2. Purchases, Credits &amp; Auto-Renewing Subscriptions</h2><p>Core features include free daily limits. Additional unlocks are available via opt-in Rewarded Video ads, consumable Cosmic Credit packs, one-time reports, and auto-renewing Cosmic Pass subscriptions billed via Google Play. Subscriptions renew automatically unless canceled at least 24 hours before period end in Google Play.</p><h2>3. Support</h2><p>Questions or refund/billing support: <a href="mailto:${email}">${email}</a>.</p></body></html>`);
+});
+
+if (env.NODE_ENV !== 'production') {
+  app.use(
+    '/docs',
+    swaggerUi.serve,
+    swaggerUi.setup({
+      openapi: '3.0.3',
+      info: { title: 'Astro Galaxa API', version: '1.0.0' },
+      paths: {
+        '/api/v1/health': { get: { summary: 'Liveness probe' } },
+        '/api/v1/ready': { get: { summary: 'Readiness probe' } },
+        '/api/v1/auth/otp/request': { post: { summary: 'Request email OTP' } },
+        '/api/v1/auth/otp/verify': { post: { summary: 'Verify email OTP' } },
+        '/api/v1/users/me': { get: { summary: 'Get profile' }, patch: { summary: 'Update profile' }, delete: { summary: 'Delete account' } },
+        '/api/v1/users/me/export': { get: { summary: 'Export user data' } },
+        '/api/v1/users/me/device-token': { post: { summary: 'Register push device token' } },
+        '/api/v1/kundli': { get: { summary: 'Get Sidereal Kundli' } },
+        '/api/v1/kundli/match': { post: { summary: 'Calculate 36-point Gun Milan match' } },
+        '/api/v1/panchang/today': { get: { summary: 'Get today Vedic Panchang' } },
+        '/api/v1/tarot/cards': { get: { summary: 'Fetch shuffled/filtered Tarot deck IDs' } },
+        '/api/v1/tarot/readings': { get: { summary: 'List readings' }, post: { summary: 'Draw & interpret reading' } },
+        '/api/v1/astrologers': { get: { summary: 'List verified astrologers' } },
+        '/api/v1/astrologers/{id}/connect': { post: { summary: 'Start or resume live consultation session' } },
+        '/api/v1/cron/daily-push': { post: { summary: 'Trigger scheduled daily horoscope push sweep (requires x-cron-secret)' } },
+      },
+    }),
+  );
+}
 app.use(errorHandler);
 
 const server = http.createServer(app);

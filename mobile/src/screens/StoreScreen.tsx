@@ -25,22 +25,27 @@ import {
 } from "../billing/EntitlementService";
 import { Button } from "../components/Button";
 import { C, disclaimer } from "../theme/colors";
+import { getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
-import type { UnlockedReportContent } from "../types";
+import type { Language, UnlockedReportContent } from "../types";
 
 export function StoreScreen({
   authenticated,
   userScope = "default",
+  language = "English",
   onBack,
   onLoginRequired,
 }: {
   authenticated: boolean;
   userScope?: string;
+  language?: Language;
   onBack: () => void;
   onLoginRequired?: () => void;
 }) {
   const billing = useBillingState();
   const entitlements = useEntitlements();
+  const mc = getMonetizationCopy(language).store;
+  const uc = getMonetizationCopy(language).unlock;
 
   const [reportModal, setReportModal] = useState<UnlockedReportContent | null>(null);
   const [reportLoadingId, setReportLoadingId] = useState<string | null>(null);
@@ -56,7 +61,7 @@ export function StoreScreen({
 
   const requireSignedIn = (): boolean => {
     if (authenticated) return true;
-    setLocalError("Please sign in first so purchases link to your account.");
+    setLocalError(mc.signInRequired);
     onLoginRequired?.();
     return false;
   };
@@ -77,7 +82,7 @@ export function StoreScreen({
       setLocalError(
         err instanceof Error
           ? err.message
-          : "Could not load your unlocked report right now.",
+          : mc.reportLoadFailed,
       );
     } finally {
       setReportLoadingId(null);
@@ -107,7 +112,7 @@ export function StoreScreen({
           >
             <Text style={s.backText}>‹</Text>
           </Pressable>
-          <Text style={s.headerTitle}>Cosmic Store</Text>
+          <Text style={s.headerTitle}>{mc.headerTitle}</Text>
           <View style={{ width: 44 }} />
         </View>
 
@@ -135,8 +140,8 @@ export function StoreScreen({
           >
             <Text style={s.cardTitle}>
               {entitlements.isPremium
-                ? "✦ COSMIC PASS ACTIVE"
-                : "YOUR SANCTUARY WALLET"}
+                ? mc.cosmicPassActive
+                : mc.sanctuaryWallet}
             </Text>
             <View
               style={{
@@ -149,16 +154,15 @@ export function StoreScreen({
               }}
             >
               <Text style={{ color: "#F6E7B8", fontWeight: "700", fontSize: 12 }}>
-                {entitlements.creditsBalance}{" "}
-                {entitlements.creditsBalance === 1 ? "Credit" : "Credits"}
+                {uc.creditUnit(entitlements.creditsBalance)}
               </Text>
             </View>
           </View>
 
           <Text style={{ color: C.text, fontSize: 14.5, lineHeight: 21 }}>
             {entitlements.isPremium
-              ? `Ad-free calm, unlimited daily tarot spreads, and ${entitlements.aiDailyLimit} daily AI Pandit questions are unlocked.${formattedExpiry ? ` Renews ${formattedExpiry}.` : ""}`
-              : "Explore calm, optional ways to deepen your readings — go ad-free with Cosmic Pass or keep flexible Credits on hand."}
+              ? mc.activeDesc(entitlements.aiDailyLimit, formattedExpiry)
+              : mc.walletDesc}
           </Text>
 
           {entitlements.isPremium && (
@@ -167,7 +171,7 @@ export function StoreScreen({
               onPress={() => void billingManager.openManageSubscriptions()}
               style={{ alignSelf: "flex-start", paddingTop: 2 }}
             >
-              <Text style={s.link}>Manage Subscription in Google Play →</Text>
+              <Text style={s.link}>{mc.manageSubShort}</Text>
             </Pressable>
           )}
         </View>
@@ -192,23 +196,19 @@ export function StoreScreen({
                 billing.statusMessage ||
                 (billing.pendingProducts.length > 0
                   ? PENDING_PAYMENT_NOTICE
-                  : "Google Play Billing is unavailable right now on this runtime. Store purchases work in the Play-enabled Android build.")}
+                  : mc.playUnavailable)}
             </Text>
           </View>
         )}
 
         {/* Section 1: Cosmic Pass Subscription */}
         <View style={{ gap: 10 }}>
-          <Text style={s.cardTitle}>COSMIC PASS • AD-FREE SANCTUARY</Text>
+          <Text style={s.cardTitle}>{mc.cosmicPassSection}</Text>
           <View style={[s.card, { gap: 8 }]}>
             <Text style={{ color: C.text, fontWeight: "700", fontSize: 16 }}>
-              Everything included in Cosmic Pass
+              {mc.cosmicPassHeading}
             </Text>
-            {[
-              "Ad-Free Experience — hides banners & interstitials immediately",
-              "Unlimited Tarot Spreads (3-Card, Daily & Yes/No) every day",
-              "50 Daily AI Pandit Questions & unlimited compatibility checks",
-            ].map((perk) => (
+            {mc.perks.map((perk) => (
               <Text key={perk} style={{ color: C.secondary, fontSize: 13.5, lineHeight: 20 }}>
                 ✦ {perk}
               </Text>
@@ -217,16 +217,17 @@ export function StoreScreen({
             <View style={{ gap: 10, marginTop: 6 }}>
               {PREMIUM_BASE_PLANS.map((meta) => {
                 const plan = billing.subscriptionPlans[meta.basePlanId];
+                const planCopy = mc.plans[meta.basePlanId];
                 const skuKey = `${PREMIUM_SUBSCRIPTION_ID}:${meta.basePlanId}`;
                 const buyingThis = isPurchasing(skuKey);
                 const isCurrentPlan =
                   entitlements.isPremium &&
                   entitlements.premiumBasePlanId === meta.basePlanId;
                 const priceText = plan.displayPrice
-                  ? `${plan.displayPrice} ${meta.periodLabel}`
+                  ? `${plan.displayPrice} ${planCopy?.period || meta.periodLabel}`
                   : billing.loadingCatalog
-                    ? "Fetching Play price…"
-                    : "Play price unavailable";
+                    ? mc.fetchingPrice
+                    : mc.priceUnavailable;
 
                 return (
                   <View
@@ -253,7 +254,7 @@ export function StoreScreen({
                       }}
                     >
                       <Text style={{ color: C.text, fontWeight: "700", fontSize: 15 }}>
-                        {meta.title}
+                        {planCopy?.title || meta.title}
                       </Text>
                       {(isCurrentPlan || plan.introBadge || meta.badge) && (
                         <View
@@ -274,7 +275,7 @@ export function StoreScreen({
                             }}
                           >
                             {isCurrentPlan
-                              ? "Active"
+                              ? mc.activeBadge
                               : plan.introBadge || meta.badge}
                           </Text>
                         </View>
@@ -282,7 +283,7 @@ export function StoreScreen({
                     </View>
 
                     <Text style={{ color: C.secondary, fontSize: 12.5, lineHeight: 18 }}>
-                      {meta.subtitle}
+                      {planCopy?.subtitle || meta.subtitle}
                     </Text>
 
                     <View
@@ -330,10 +331,10 @@ export function StoreScreen({
                           }}
                         >
                           {isCurrentPlan
-                            ? "Subscribed"
+                            ? mc.subscribedBtn
                             : plan.hasFreeTrial
-                              ? "Start Free Trial"
-                              : "Subscribe"}
+                              ? mc.startTrialBtn
+                              : mc.subscribeBtn}
                         </Text>
                       </Pressable>
                     </View>
@@ -343,31 +344,32 @@ export function StoreScreen({
             </View>
 
             <Text style={[s.helper, { marginTop: 4 }]}>
-              Payment is charged to your Google Play account. Subscriptions auto-renew
-              unless canceled at least 24 hours before renewal in Google Play.
+              {mc.autoRenewDisclosure}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => void billingManager.openManageSubscriptions()}
               style={{ alignSelf: "flex-start" }}
             >
-              <Text style={s.link}>Manage Subscription →</Text>
+              <Text style={s.link}>{mc.manageBtnShort}</Text>
             </Pressable>
           </View>
         </View>
 
         {/* Section 2: Credit Packs (Consumables) */}
         <View style={{ gap: 10 }}>
-          <Text style={s.cardTitle}>COSMIC CREDIT PACKS • NO EXPIRY</Text>
+          <Text style={s.cardTitle}>{mc.creditPacksSection}</Text>
           {CREDIT_PACK_PRODUCTS.map((pack) => {
             const storeProduct = billing.products[pack.productId];
+            const packCopy = mc.packs[pack.productId];
+            const packBadge = packCopy?.badge || pack.badge;
             const buyingThis = isPurchasing(pack.productId);
             const isPending = billing.pendingProducts.includes(pack.productId);
             const priceText = storeProduct?.displayPrice
               ? storeProduct.displayPrice
               : billing.loadingCatalog
-                ? "Fetching Play price…"
-                : "Play price unavailable";
+                ? mc.fetchingPrice
+                : mc.priceUnavailable;
 
             return (
               <View
@@ -375,7 +377,7 @@ export function StoreScreen({
                 style={[
                   s.card,
                   {
-                    borderColor: pack.badge
+                    borderColor: packBadge
                       ? "rgba(232, 182, 76, 0.45)"
                       : C.border,
                     gap: 8,
@@ -390,9 +392,9 @@ export function StoreScreen({
                   }}
                 >
                   <Text style={{ color: C.text, fontWeight: "700", fontSize: 15.5 }}>
-                    {pack.title}
+                    {packCopy?.title || pack.title}
                   </Text>
-                  {pack.badge && (
+                  {packBadge && (
                     <View
                       style={{
                         paddingHorizontal: 8,
@@ -402,14 +404,14 @@ export function StoreScreen({
                       }}
                     >
                       <Text style={{ color: C.gold, fontSize: 11, fontWeight: "700" }}>
-                        {pack.badge}
+                        {packBadge}
                       </Text>
                     </View>
                   )}
                 </View>
 
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  {pack.subtitle}
+                  {packCopy?.subtitle || pack.subtitle}
                 </Text>
 
                 <View
@@ -456,7 +458,7 @@ export function StoreScreen({
                         fontSize: 13.5,
                       }}
                     >
-                      {isPending ? "Pending…" : `Add ${pack.credits} Credits`}
+                      {isPending ? mc.pendingBtn : mc.addCreditsBtn(pack.credits)}
                     </Text>
                   </Pressable>
                 </View>
@@ -467,9 +469,10 @@ export function StoreScreen({
 
         {/* Section 3: One-Time Report Unlocks */}
         <View style={{ gap: 10 }}>
-          <Text style={s.cardTitle}>PERSONALIZED VEDIC REPORTS • ONE-TIME</Text>
+          <Text style={s.cardTitle}>{mc.reportsSection}</Text>
           {REPORT_UNLOCK_PRODUCTS.map((report) => {
             const storeProduct = billing.products[report.productId];
+            const reportCopy = mc.reports[report.reportId];
             const unlocked = entitlements.unlockedReports.includes(report.reportId);
             const isPending = billing.pendingProducts.includes(report.productId);
             const buyingThis = isPurchasing(report.productId);
@@ -477,8 +480,8 @@ export function StoreScreen({
             const priceText = storeProduct?.displayPrice
               ? storeProduct.displayPrice
               : billing.loadingCatalog
-                ? "Fetching Play price…"
-                : "Play price unavailable";
+                ? mc.fetchingPrice
+                : mc.priceUnavailable;
 
             return (
               <View key={report.productId} style={[s.card, { gap: 8 }]}>
@@ -498,7 +501,7 @@ export function StoreScreen({
                       flex: 1,
                     }}
                   >
-                    {report.title}
+                    {reportCopy?.title || report.title}
                   </Text>
                   {unlocked && (
                     <View
@@ -510,14 +513,14 @@ export function StoreScreen({
                       }}
                     >
                       <Text style={{ color: C.online, fontSize: 11, fontWeight: "700" }}>
-                        Unlocked
+                        {mc.unlockedBadge}
                       </Text>
                     </View>
                   )}
                 </View>
 
                 <Text style={{ color: C.secondary, fontSize: 13, lineHeight: 19 }}>
-                  {report.subtitle}
+                  {reportCopy?.subtitle || report.subtitle}
                 </Text>
 
                 <View
@@ -529,7 +532,7 @@ export function StoreScreen({
                   }}
                 >
                   <Text style={{ color: C.gold, fontWeight: "700", fontSize: 15.5 }}>
-                    {unlocked ? "Lifetime Access" : priceText}
+                    {unlocked ? mc.lifetimeAccess : priceText}
                   </Text>
 
                   {unlocked ? (
@@ -554,7 +557,7 @@ export function StoreScreen({
                       <Text
                         style={{ color: C.onGold, fontWeight: "700", fontSize: 13.5 }}
                       >
-                        Read Report →
+                        {mc.readReportBtn}
                       </Text>
                     </Pressable>
                   ) : (
@@ -590,7 +593,7 @@ export function StoreScreen({
                           fontSize: 13.5,
                         }}
                       >
-                        {isPending ? "Pending…" : "Unlock Report"}
+                        {isPending ? mc.pendingBtn : mc.unlockReportBtn}
                       </Text>
                     </Pressable>
                   )}
@@ -603,7 +606,7 @@ export function StoreScreen({
         {/* Restore & Management Actions */}
         <View style={{ gap: 10 }}>
           <Button
-            label={billing.restoring ? "Restoring Purchases…" : "Restore Purchases"}
+            label={billing.restoring ? mc.restoreBusy : mc.restoreBtn}
             disabled={billing.restoring || anyPurchasing}
             variant="glass"
             onPress={() => {
@@ -612,7 +615,7 @@ export function StoreScreen({
             }}
           />
           <Button
-            label="Manage Subscription on Google Play"
+            label={mc.manageFullBtn}
             variant="glass"
             onPress={() => void billingManager.openManageSubscriptions()}
           />
@@ -655,13 +658,13 @@ export function StoreScreen({
                 alignItems: "center",
               }}
             >
-              <Text style={s.cardTitle}>✦ PERSONALIZED DOSSIER</Text>
+              <Text style={s.cardTitle}>{mc.dossierEyebrow}</Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setReportModal(null)}
                 style={{ paddingHorizontal: 10, paddingVertical: 6 }}
               >
-                <Text style={s.link}>Close</Text>
+                <Text style={s.link}>{mc.closeBtn}</Text>
               </Pressable>
             </View>
 
@@ -713,7 +716,7 @@ export function StoreScreen({
               ))}
             </ScrollView>
 
-            <Button label="Done Reading" onPress={() => setReportModal(null)} />
+            <Button label={mc.doneReadingBtn} onPress={() => setReportModal(null)} />
           </View>
         </View>
       </Modal>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Share,
   Easing,
   Image,
   Platform,
@@ -15,8 +16,9 @@ import { Button } from "../components/Button";
 import { TarotArt } from "../components/TarotArt";
 import { Language, Screen, TarotReading } from "../types";
 import { C, disclaimer } from "../theme/colors";
-import { getCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
+import { maybeRequestStoreReview } from "../utils/storeReview";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const CARD_BACK_IMAGE = require("../../assets/card_back.png");
@@ -368,7 +370,9 @@ export function ReadingScreen({
 }) {
   const copy = getCopy(language);
   const t = copy.reading;
+  const sc = getMonetizationCopy(language).share;
   const topicNames = copy.tarot.topics as Record<string, string>;
+  const reviewedForKeyRef = useRef<string | null>(null);
 
   const [flippedMap, setFlippedMap] = useState<boolean[]>(() =>
     reading ? reading.cards.map(() => Boolean(reading.fromJournal)) : [],
@@ -408,6 +412,17 @@ export function ReadingScreen({
   useEffect(() => {
     onCompletedChange?.(allFlipped);
   }, [allFlipped, onCompletedChange]);
+
+  useEffect(() => {
+    if (!reading || !allFlipped || reading.fromJournal) return;
+    const key = reading._id || `${reading.topic}:${reading.cards.map((c) => c.cardId).join(",")}`;
+    if (reviewedForKeyRef.current === key) return;
+    reviewedForKeyRef.current = key;
+    const timer = setTimeout(() => {
+      void maybeRequestStoreReview();
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [reading, allFlipped]);
 
   useEffect(() => {
     Animated.timing(readingFade, {
@@ -843,6 +858,24 @@ export function ReadingScreen({
 
       {/* Action Buttons */}
       <View style={{ gap: 10 }}>
+        <Button
+          label={sc.shareReadingBtn}
+          variant="glass"
+          onPress={() => {
+            const cardLines = reading.cards
+              .map(
+                (c) =>
+                  `• ${c.position}: ${c.name} (${c.orientation === "reversed" ? t.reversed : t.upright})`,
+              )
+              .join("\n");
+            const summary = reading.interpretation
+              ? `\n\n${reading.interpretation.slice(0, 260)}${reading.interpretation.length > 260 ? "…" : ""}`
+              : "";
+            void Share.share({
+              message: `✨ Astro Galaxa Tarot · ${localizedTopic}${reading.question ? `\nQ: ${reading.question}` : ""}\n${cardLines}${summary}`,
+            }).catch(() => {});
+          }}
+        />
         <Button label={t.backBtn} onPress={onDrawAgain} variant="glass" />
         <Button
           label={t.discussAiBtn}

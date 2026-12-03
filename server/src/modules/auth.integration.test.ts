@@ -18,6 +18,8 @@ beforeAll(async () => {
   vi.stubEnv("JWT_SECRET", "test-jwt-secret-32-characters-long");
   vi.stubEnv("OTP_HMAC_SECRET", "test-otp-secret-32-characters-long");
   vi.stubEnv("OTP_LOG_CODES", "true");
+  vi.stubEnv("PLAY_REVIEW_EMAIL", "reviewer@astrogalaxa.test");
+  vi.stubEnv("PLAY_REVIEW_OTP", "654321");
   await mongoose.connect(database.getUri());
   models = await import("../models.js");
   ({ hashOtp } = await import("../common/crypto.js"));
@@ -96,5 +98,28 @@ describe("authentication concurrency", () => {
     const jwt = (await import("jsonwebtoken")).default;
     const token = jwt.sign({ sub: first._id.toString(), sid: session._id.toString() }, process.env.JWT_SECRET!);
     expect((await request(app).get("/protected").set("Authorization", `Bearer ${token}`)).status).toBe(401);
+  });
+
+  it("authenticates configured Play Store reviewer email cleanly without admin privileges", async () => {
+    const reqOtp = await request(app)
+      .post("/auth/otp/request")
+      .send({ email: "reviewer@astrogalaxa.test" });
+    expect(reqOtp.status).toBe(200);
+    expect(await models.OtpChallenge.countDocuments({ email: "reviewer@astrogalaxa.test" })).toBe(0);
+
+    const wrongOtp = await request(app)
+      .post("/auth/otp/verify")
+      .send({ email: "reviewer@astrogalaxa.test", code: "000000", ...device });
+    expect(wrongOtp.status).toBe(400);
+
+    const validOtp = await request(app)
+      .post("/auth/otp/verify")
+      .send({ email: "reviewer@astrogalaxa.test", code: "654321", ...device });
+    expect(validOtp.status).toBe(200);
+    expect(validOtp.body.data.accessToken).toBeTruthy();
+
+    const reviewerUser = await models.User.findOne({ email: "reviewer@astrogalaxa.test" }).lean();
+    expect(reviewerUser?.role).toBe("user");
+    expect(reviewerUser?.creditsBalance).toBe(2);
   });
 });

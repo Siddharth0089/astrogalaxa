@@ -789,4 +789,133 @@ describe("astrologers and unavailable AI", () => {
     expect(r1.body.data.d9).toBeTruthy();
     expect(r1.body.data.d10).toBeTruthy();
   });
+
+  it("serves public pre-auth horoscope and panchang preview without authentication", async () => {
+    const res = await request(app).get("/public/preview?sign=Leo&language=Hindi&tz=Asia/Kolkata");
+    expect(res.status).toBe(200);
+    expect(res.body.data.horoscope.sign).toBe("Leo");
+    expect(res.body.data.horoscope.text).toBeTruthy();
+    expect(res.body.data.panchang.tithi).toBeTruthy();
+    expect(res.body.data.panchang.nakshatra.name).toBeTruthy();
+  });
+
+  it("grants 2 welcome Cosmic Credits idempotently on first birth onboarding", async () => {
+    const user = await models.User.create({
+      email: "welcome-credit@example.test",
+      role: "user",
+      creditsBalance: 0,
+    });
+    const session = await models.Session.create({
+      userId: user._id,
+      refreshTokenHash: "welcome-credit-session",
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const token = jwt.sign({ sub: user._id.toString(), sid: session._id.toString() }, secret);
+
+    const birthPayload = {
+      name: "Ananya",
+      gender: "female",
+      language: "English",
+      birth: {
+        dob: "1998-06-14T00:00:00.000Z",
+        time: "09:15",
+        placeName: "Jaipur, India",
+        lat: 26.9124,
+        lng: 75.7873,
+        timezone: "Asia/Kolkata",
+      },
+    };
+
+    const first = await request(app)
+      .patch("/users/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send(birthPayload);
+    expect(first.status).toBe(200);
+
+    const afterFirst = await models.User.findById(user._id).lean();
+    expect(afterFirst?.creditsBalance).toBe(2);
+    expect(afterFirst?.welcomeCreditsGranted).toBe(true);
+
+    // Repeating onboarding/profile save does not grant duplicate credits
+    const second = await request(app)
+      .patch("/users/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send(birthPayload);
+    expect(second.status).toBe(200);
+
+    const afterSecond = await models.User.findById(user._id).lean();
+    expect(afterSecond?.creditsBalance).toBe(2);
+  });
+
+  it("enforces daily live chat quota and unlocks via rewarded ad or Cosmic Credit", async () => {
+    const astrologer = await models.Astrologer.create({
+      name: "Acharya Dev Quota",
+      specialties: ["Vedic"],
+      languages: ["English", "Hindi"],
+      experienceYears: 12,
+      ratingAvg: 4.9,
+      ratingCount: 25,
+      pricePerMinute: 0,
+      status: "online",
+      verified: true,
+    });
+    const user = await models.User.create({
+      email: "live-quota@example.test",
+      name: "Rohan",
+      role: "user",
+      creditsBalance: 1,
+    });
+    const session = await models.Session.create({
+      userId: user._id,
+      refreshTokenHash: "live-quota-session",
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const token = jwt.sign({ sub: user._id.toString(), sid: session._id.toString() }, secret);
+
+    const connect = await request(app)
+      .post(`/astrologers/${astrologer._id}/connect`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ shareKundli: false });
+    expect(connect.status).toBe(201);
+    const threadId = connect.body.data.thread._id as string;
+
+    // 5 free daily live messages allowed by default
+    for (let i = 0; i < 5; i++) {
+      const m = await request(app)
+        .post(`/astrologers/threads/${threadId}/messages`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ text: `Question ${i + 1}`, clientMsgId: `live-free-${i}` });
+      expect(m.status).toBe(201);
+    }
+
+    // 6th hits 429 limit
+    const blocked = await request(app)
+      .post(`/astrologers/threads/${threadId}/messages`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Over free limit", clientMsgId: "live-blocked" });
+    expect(blocked.status).toBe(429);
+
+    // Rewarded video unlock grants +1 live_message
+    const reward = await request(app)
+      .post("/users/me/ad-reward")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ target: "live_message" });
+    expect(reward.status).toBe(200);
+
+    const unlockedByAd = await request(app)
+      .post(`/astrologers/threads/${threadId}/messages`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "After video unlock", clientMsgId: "live-ad-unlocked" });
+    expect(unlockedByAd.status).toBe(201);
+
+    // Next message uses 1 Cosmic Credit atomically
+    const paid = await request(app)
+      .post(`/astrologers/threads/${threadId}/messages`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ text: "Paid credit question", clientMsgId: "live-paid", useCredit: true });
+    expect(paid.status).toBe(201);
+
+    const refreshed = await models.User.findById(user._id).lean();
+    expect(refreshed?.creditsBalance).toBe(0);
+  });
 });

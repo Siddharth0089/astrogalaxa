@@ -315,4 +315,62 @@ describe("Google Play Billing backend verification, idempotency, credits & RTDN"
       .send({ topic: "General", mode: "threeCard", cardIds, useCredit: true });
     expect(noCredits.status).toBe(402);
   });
+
+  it("returns deep Kundli-personalized reports once unlocked and includes dailyUsage in entitlements", async () => {
+    const { user, token } = await createAuthedUser("deep-report@example.test");
+    await models.User.findByIdAndUpdate(user._id, {
+      $set: {
+        name: "Aarav",
+        unlockedReports: ["report_love_compatibility", "report_annual_forecast"],
+      },
+    });
+    await models.Kundli.create({
+      userId: user._id,
+      ascendant: { sign: "Leo", degree: 14.2 },
+      moonSign: "Taurus",
+      nakshatra: { name: "Rohini", index: 3, pada: 2, lord: "Moon" },
+      planets: [
+        { id: "Venus", sign: "Libra", house: 3, degree: 12 },
+        { id: "Mars", sign: "Capricorn", house: 6, degree: 18 },
+        { id: "Jupiter", sign: "Cancer", house: 12, degree: 8 },
+        { id: "Saturn", sign: "Aquarius", house: 7, degree: 21 },
+      ],
+      yogas: [{ name: "Gajakesari Yoga", description: "Wisdom and grace." }],
+      dasha: {
+        current: {
+          planet: "Venus",
+          start: "2024-01-01T00:00:00.000Z",
+          end: "2044-01-01T00:00:00.000Z",
+          interpretation: "Venus Mahadasha highlights creative harmony.",
+        },
+        timeline: [],
+      },
+    });
+
+    const ent = await request(app)
+      .get("/api/billing/entitlements")
+      .set("Authorization", `Bearer ${token}`);
+    expect(ent.status).toBe(200);
+    expect(ent.body.data.freeLimits.liveChatDaily).toBeGreaterThanOrEqual(1);
+    expect(ent.body.data.dailyUsage).toMatchObject({
+      matchUsed: 0,
+      aiUsed: 0,
+      liveUsed: 0,
+    });
+
+    const loveRes = await request(app)
+      .get("/api/billing/reports/report_love_compatibility")
+      .set("Authorization", `Bearer ${token}`);
+    expect(loveRes.status).toBe(200);
+    expect(loveRes.body.data.sections).toHaveLength(5);
+    expect(JSON.stringify(loveRes.body.data.sections)).toContain("Venus");
+    expect(JSON.stringify(loveRes.body.data.sections)).toContain("Libra");
+
+    const annualRes = await request(app)
+      .get("/api/billing/reports/report_annual_forecast")
+      .set("Authorization", `Bearer ${token}`);
+    expect(annualRes.status).toBe(200);
+    expect(annualRes.body.data.sections).toHaveLength(5);
+    expect(JSON.stringify(annualRes.body.data.sections)).toContain("Gajakesari Yoga");
+  });
 });

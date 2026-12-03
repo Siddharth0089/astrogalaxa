@@ -2,14 +2,17 @@ import React from "react";
 import { ActivityIndicator, Modal, Pressable, Text, View } from "react-native";
 import { useEntitlements } from "../billing/EntitlementService";
 import { C } from "../theme/colors";
+import { getMonetizationCopy } from "../theme/i18n";
+import type { Language } from "../types";
 
 export function RewardedUnlockModal({
   visible,
   title,
   description,
-  primaryLabel = "Watch Short Video for +1 Free",
+  primaryLabel,
   creditLabel,
-  dismissLabel = "Maybe Later",
+  dismissLabel,
+  language = "English",
   loading = false,
   creditLoading = false,
   statusMessage = "",
@@ -24,6 +27,7 @@ export function RewardedUnlockModal({
   primaryLabel?: string;
   creditLabel?: string;
   dismissLabel?: string;
+  language?: Language;
   loading?: boolean;
   creditLoading?: boolean;
   statusMessage?: string;
@@ -33,6 +37,9 @@ export function RewardedUnlockModal({
   onDismiss: () => void;
 }) {
   const { creditsBalance, isPremium } = useEntitlements();
+  const u = getMonetizationCopy(language).unlock;
+  const resolvedPrimaryLabel = primaryLabel || u.watchVideoDefault;
+  const resolvedDismissLabel = dismissLabel || u.maybeLater;
   const hasCredits = creditsBalance > 0;
   const busy = loading || creditLoading;
 
@@ -85,7 +92,7 @@ export function RewardedUnlockModal({
                 textTransform: "uppercase",
               }}
             >
-              ✦ Cosmic Unlock
+              ✦ {u.eyebrow.replace(/^✦\s*/, "")}
             </Text>
 
             <View
@@ -109,7 +116,7 @@ export function RewardedUnlockModal({
                   fontWeight: "600",
                 }}
               >
-                {creditsBalance} {creditsBalance === 1 ? "Credit" : "Credits"}
+                {u.creditUnit(creditsBalance)}
               </Text>
             </View>
           </View>
@@ -157,7 +164,7 @@ export function RewardedUnlockModal({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  creditLabel || `Use 1 Credit (${creditsBalance} left)`
+                  creditLabel || u.useCreditDefault(creditsBalance)
                 }
                 disabled={busy}
                 onPress={onUseCredit}
@@ -180,9 +187,8 @@ export function RewardedUnlockModal({
                   style={{ color: C.onGold, fontWeight: "700", fontSize: 15 }}
                 >
                   {creditLoading
-                    ? "Unlocking…"
-                    : creditLabel ||
-                      `✦ Use 1 Credit Instantly (${creditsBalance} left)`}
+                    ? u.unlocking
+                    : creditLabel || u.useCreditDefault(creditsBalance)}
                 </Text>
               </Pressable>
             )}
@@ -190,7 +196,7 @@ export function RewardedUnlockModal({
             {!isPremium && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={primaryLabel}
+                accessibilityLabel={resolvedPrimaryLabel}
                 disabled={busy}
                 onPress={onConfirm}
                 style={{
@@ -223,7 +229,7 @@ export function RewardedUnlockModal({
                     fontSize: 14.5,
                   }}
                 >
-                  {loading ? "Preparing video…" : primaryLabel}
+                  {loading ? u.preparingVideo : resolvedPrimaryLabel}
                 </Text>
               </Pressable>
             )}
@@ -249,15 +255,15 @@ export function RewardedUnlockModal({
                   style={{ color: C.gold, fontWeight: "700", fontSize: 13.5 }}
                 >
                   {hasCredits
-                    ? "Visit Cosmic Store (Credits & Ad-Free)"
-                    : "Get Credits / Go Ad-Free →"}
+                    ? u.visitStoreWithCredits
+                    : u.visitStoreNoCredits}
                 </Text>
               </Pressable>
             )}
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={dismissLabel}
+              accessibilityLabel={resolvedDismissLabel}
               onPress={onDismiss}
               style={{
                 minHeight: 42,
@@ -273,7 +279,7 @@ export function RewardedUnlockModal({
               <Text
                 style={{ color: C.secondary, fontWeight: "600", fontSize: 13.5 }}
               >
-                {dismissLabel}
+                {resolvedDismissLabel}
               </Text>
             </Pressable>
           </View>

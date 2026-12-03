@@ -29,7 +29,7 @@ import {
   getUserTodayKey,
   isUserPremiumActive,
 } from "./billing.js";
-import { getRuntimeConfig, recordMonetizationEvent } from "./monetization.js";
+import { getRuntimeConfig, recordCreditLedger, recordMonetizationEvent } from "./monetization.js";
 import {
   AppError,
   asyncRoute,
@@ -138,16 +138,32 @@ usersRouter.patch(
       u.language = body.language;
       u.set("prefs.language", body.language);
     }
+    let grantedWelcomeCredits = false;
     if (body.birth) {
       u.birth = body.birth as any;
       u.nameSign = nameSign(u.name || "");
       u.sunSign = sunSign(body.birth.dob);
       u.onboardingComplete = true;
+      if (!u.welcomeCreditsGranted) {
+        u.welcomeCreditsGranted = true;
+        u.creditsBalance = (u.creditsBalance || 0) + 2;
+        grantedWelcomeCredits = true;
+      }
     }
     if (body.prefs)
       for (const [key, value] of Object.entries(body.prefs))
         u.set(`prefs.${key}`, value);
     await u.save();
+    if (grantedWelcomeCredits) {
+      await recordCreditLedger({
+        userId: u.id,
+        delta: 2,
+        balanceAfter: u.creditsBalance,
+        kind: "promo",
+        feature: "other",
+        reason: "Welcome onboarding credits",
+      });
+    }
     ok(res, {
       id: u.id,
       email: u.email,
@@ -241,7 +257,7 @@ usersRouter.post(
   asyncRoute(async (req: AuthRequest, res) => {
     const body = z
       .object({
-        target: z.enum(["tarot_spread", "compatibility_check", "ai_question"]),
+        target: z.enum(["tarot_spread", "compatibility_check", "ai_question", "live_message"]),
         mode: z.enum(["threeCard", "daily", "yesNo"]).optional(),
       })
       .strict()
@@ -261,6 +277,7 @@ usersRouter.post(
             tarotYesNo: u.adBonus.tarotYesNo || 0,
             matchChecks: u.adBonus.matchChecks || 0,
             aiQuestions: u.adBonus.aiQuestions || 0,
+            liveMessages: u.adBonus.liveMessages || 0,
           }
         : {
             date: todayKey,
@@ -269,6 +286,7 @@ usersRouter.post(
             tarotYesNo: 0,
             matchChecks: 0,
             aiQuestions: 0,
+            liveMessages: 0,
           };
 
     if (body.target === "tarot_spread") {
@@ -278,6 +296,8 @@ usersRouter.post(
       else current.tarotThreeCard += 3;
     } else if (body.target === "compatibility_check") {
       current.matchChecks += 1;
+    } else if (body.target === "live_message") {
+      current.liveMessages += 1;
     } else {
       current.aiQuestions += 1;
     }
@@ -293,7 +313,9 @@ usersRouter.post(
           ? "tarot"
           : body.target === "compatibility_check"
             ? "match"
-            : "ai_chat",
+            : body.target === "live_message"
+              ? "live"
+              : "ai_chat",
       mode: body.mode,
     });
     ok(res, { granted: true, adBonus: current });
@@ -540,6 +562,43 @@ kundliRouter.post(
   }),
 );
 export const publicRouter = Router();
+publicRouter.get(
+  "/public/preview",
+  asyncRoute(async (req, res) => {
+    const query = z
+      .object({
+        sign: z.string().trim().default("Aries"),
+        language: z.enum(["English", "Hindi", "Hinglish"]).default("English"),
+        tz: timezoneSchema.default("Asia/Kolkata"),
+      })
+      .parse(req.query);
+
+    const content = seedHoroscope(query.sign) ?? seedHoroscope("Aries")!;
+    const resolvedSign = seedHoroscope(query.sign) ? query.sign : "Aries";
+    const dateKey = DateTime.now().setZone(query.tz).toFormat("yyyy-LL-dd");
+
+    const doc = await DailyHoroscope.findOne({ sign: resolvedSign, date: dateKey }).lean();
+    const panchang = computePanchang(query.tz);
+
+    const horoscope = localizeHoroscope(
+      {
+        sign: resolvedSign,
+        text: doc?.text || content.text,
+        advice: doc?.advice || content.advice,
+        luckyColor: doc?.luckyColor || content.luckyColor,
+        luckyNumber: doc?.luckyNumber ?? content.luckyNumber,
+      },
+      query.language,
+    );
+
+    ok(res, {
+      date: dateKey,
+      sign: resolvedSign,
+      horoscope,
+      panchang,
+    });
+  }),
+);
 publicRouter.get(
   "/panchang/today",
   requireAuth,
@@ -1868,10 +1927,11 @@ astrologersRouter.post(
       .string()
       .regex(/^[a-f\d]{24}$/i)
       .parse(req.params.id);
-    const { text, clientMsgId } = z
+    const { text, clientMsgId, useCredit } = z
       .object({
         text: z.string().trim().min(1).max(2000),
         clientMsgId: z.string().trim().max(120).optional(),
+        useCredit: z.boolean().optional(),
       })
       .strict()
       .parse(req.body);
@@ -1884,6 +1944,48 @@ astrologersRouter.post(
     if (!thread) throw new AppError(404, "THREAD_NOT_FOUND", "Session not found");
     if (thread.status !== "active")
       throw new AppError(409, "SESSION_ENDED", "This session has already ended");
+
+    const [cfg, uUser] = await Promise.all([
+      getRuntimeConfig(),
+      User.findById(req.userId)
+        .select("prefs.timezone birth.timezone adBonus isPremium premiumExpiresAt")
+        .lean(),
+    ]);
+    const { todayKey, startOfDay } = getUserTodayKey(uUser);
+    const liveThreads = await ChatThread.find({ userId: req.userId, type: "live" })
+      .select("_id")
+      .lean();
+    const liveUsedToday = liveThreads.length
+      ? await ChatMessage.countDocuments({
+          threadId: { $in: liveThreads.map((t) => t._id) },
+          sender: "user",
+          createdAt: { $gte: startOfDay },
+        })
+      : 0;
+    const activePremium = isUserPremiumActive(uUser);
+    const liveBonus =
+      uUser?.adBonus?.date === todayKey ? Math.max(0, uUser.adBonus.liveMessages || 0) : 0;
+    const liveLimit = (activePremium ? cfg.premiumAiDaily : cfg.freeLiveDaily) + liveBonus;
+
+    if (liveUsedToday >= liveLimit) {
+      if (useCredit) {
+        await consumeWalletCreditAtomic(req.userId!, 1, {
+          feature: "live",
+          reason: "Live guide consultation message",
+        });
+      } else {
+        await recordMonetizationEvent({
+          userId: req.userId,
+          eventType: "paywall_hit",
+          feature: "live",
+        });
+        throw new AppError(
+          429,
+          "LIVE_DAILY_LIMIT",
+          "Free daily live guide messages reached. Watch a short video, use 1 credit, or upgrade to Cosmic Pass.",
+        );
+      }
+    }
 
     let userMsg = clientMsgId
       ? await ChatMessage.findOne({ threadId: thread._id, clientMsgId })
@@ -1911,7 +2013,7 @@ astrologersRouter.post(
       ChatMessage.find({ threadId: thread._id }).sort({ createdAt: -1 }).limit(6).lean(),
     ]);
     const preferredLang = u?.language || u?.prefs?.language || "English";
-    const sysPrompt = `${buildVedicPrompt(u, kundli)}\nYou are ${expert?.name || "a senior Vedic Astrologer"} in a free live consultation specializing in ${(expert?.specialties || ["General"]).join(", ")}. Respond in ${preferredLang} concisely and warmly.`;
+    const sysPrompt = `${buildVedicPrompt(u, kundli)}\nYou are an AI-assisted Vedic guidance persona named ${expert?.name || "Acharya"} specializing in ${(expert?.specialties || ["General"]).join(", ")}. Respond in ${preferredLang} concisely and warmly.`;
     let replyText =
       preferredLang === "Hindi"
         ? `धन्यवाद, मुझे आपका संदेश मिला: "${text}". आपकी जन्म कुंडली के अनुसार धैर्य और स्पष्ट संवाद से स्थिति अनुकूल होगी।`
@@ -1972,6 +2074,12 @@ astrologersRouter.post(
       text: replyText,
     });
     emitThreadMessage?.(thread.id, replyMsg);
+    await recordMonetizationEvent({
+      userId: req.userId,
+      eventType: "live_message",
+      feature: "live",
+      meta: { usedCredit: Boolean(useCredit) },
+    });
 
     ok(res, { userMessage: userMsg, replyMessage: replyMsg }, 201);
   }),

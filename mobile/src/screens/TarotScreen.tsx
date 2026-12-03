@@ -1539,10 +1539,9 @@ export function TarotScreen({
 
       <RewardedUnlockModal
         visible={unlockOpen}
+        language={language}
         title={`Unlock Bonus ${t.modes[mode].label}`}
         description={`You have reached today's free limit for ${t.modes[mode].label}. Watch a short video for +1 free reading or use 1 Cosmic Credit immediately.`}
-        primaryLabel="Watch Short Video for +1 Free"
-        dismissLabel="Maybe Later"
         loading={unlockBusy}
         statusMessage={unlockMsg}
         onConfirm={() => void handleUnlockBonusSpread()}
