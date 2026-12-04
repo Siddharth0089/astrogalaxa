@@ -128,9 +128,9 @@ export function BottomNav({
           height: 58,
           flexDirection: "row",
           borderRadius: 29,
-          backgroundColor: "rgba(18, 16, 28, 0.78)",
+          backgroundColor: "rgba(19, 22, 41, 0.82)",
           borderWidth: 1,
-          borderColor: "rgba(243, 197, 86, 0.34)",
+          borderColor: "rgba(230, 194, 122, 0.34)",
           paddingHorizontal: 8,
           alignItems: "center",
           ...({

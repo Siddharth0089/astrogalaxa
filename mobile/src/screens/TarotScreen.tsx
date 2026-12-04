@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { Button } from "../components/Button";
+import { showToast } from "../components/Toast";
 import { adManager } from "../ads/AdManager";
 import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
 import { AppBannerAd } from "../ads/AppBannerAd";
@@ -22,7 +23,7 @@ import { Language, Screen, TarotReading } from "../types";
 import { ApiError, apiRequest } from "../../session";
 import { entitlementService, useEntitlements } from "../billing/EntitlementService";
 import { C, disclaimer } from "../theme/colors";
-import { getCopy } from "../theme/i18n";
+import { getCopy, getPrototypeCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -144,14 +145,18 @@ export function TarotScreen({
       : "General"
   ) as TopicKey;
   const localizedTopicLabel = t.topics[activeTopicKey] || topic;
+  const pt = getPrototypeCopy(language).tarot;
 
   const [deck, setDeck] = useState<{ id: string }[]>([]);
   const [quota, setQuota] = useState<TarotQuota | null>(null);
   const [mode, setMode] = useState<SpreadMode>("threeCard");
   const [question, setQuestion] = useState("");
+  const [includeReversed, setIncludeReversed] = useState(true);
   const [showAllCards, setShowAllCards] = useState(false);
   const [viewJournal, setViewJournal] = useState(false);
   const [journal, setJournal] = useState<TarotReading[]>([]);
+  const [expandedJournalId, setExpandedJournalId] = useState<string | null>(null);
+  const [deletingJournalId, setDeletingJournalId] = useState<string | null>(null);
   const [journalLoading, setJournalLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [shuffling, setShuffling] = useState(false);
@@ -418,7 +423,7 @@ export function TarotScreen({
     setBusy(true);
     setError("");
     const orientations = chosenIds.map(() =>
-      Math.random() > 0.3 ? "upright" : "reversed",
+      includeReversed && Math.random() > 0.7 ? "reversed" : "upright",
     );
     try {
       const result: TarotReading = await apiRequest(
@@ -719,86 +724,219 @@ export function TarotScreen({
               <Button label={t.returnDeckBtn} onPress={() => setViewJournal(false)} />
             </View>
           ) : (
-            journal.map((item, idx) => (
-              <Pressable
-                key={item._id || String(idx)}
-                onPress={() => onReading({ ...item, fromJournal: true })}
-                style={{
-                  borderRadius: 20,
-                  borderWidth: 1,
-                  borderColor: "rgba(243, 197, 86, 0.26)",
-                  backgroundColor: "rgba(18, 16, 28, 0.82)",
-                  padding: 18,
-                  gap: 10,
-                }}
-              >
+            journal.map((item, idx) => {
+              const entryKey = item._id || String(idx);
+              const isExpanded = expandedJournalId === entryKey;
+              return (
                 <View
+                  key={entryKey}
                   style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "center",
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: C.borderGold,
+                    backgroundColor: C.glass,
+                    padding: 18,
+                    gap: 10,
                   }}
                 >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <SparkleIcon size={11} />
-                    <Text
-                      style={{
-                        color: C.gold,
-                        fontWeight: "700",
-                        fontSize: 11,
-                        letterSpacing: 1.2,
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {item.mode === "daily"
-                        ? t.modes.daily.label
-                        : item.mode === "yesNo"
-                          ? t.modes.yesNo.label
-                          : t.modes.threeCard.label}{" "}
-                      · {t.topics[item.topic as TopicKey] || item.topic}
-                    </Text>
-                  </View>
-                  {item.createdAt && (
-                    <Text style={{ color: C.muted, fontSize: 11 }}>
-                      {new Date(item.createdAt).toLocaleDateString()}
-                    </Text>
-                  )}
-                </View>
-
-                {item.question ? (
-                  <Text
+                  <View
                     style={{
-                      color: "#F7F3EA",
-                      fontStyle: "italic",
-                      fontSize: 14,
-                      lineHeight: 20,
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
                     }}
                   >
-                    &ldquo;{item.question}&rdquo;
-                  </Text>
-                ) : null}
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1, flexWrap: "wrap" }}>
+                      <SparkleIcon size={11} />
+                      <Text
+                        style={{
+                          color: C.gold,
+                          fontWeight: "700",
+                          fontSize: 11,
+                          letterSpacing: 1.2,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {item.mode === "daily"
+                          ? t.modes.daily.label
+                          : item.mode === "yesNo"
+                            ? t.modes.yesNo.label
+                            : t.modes.threeCard.label}{" "}
+                        · {t.topics[item.topic as TopicKey] || item.topic}
+                      </Text>
+                      {item.mood && (
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            backgroundColor: "rgba(167, 139, 250, 0.16)",
+                            borderWidth: 1,
+                            borderColor: "rgba(167, 139, 250, 0.34)",
+                          }}
+                        >
+                          <Text style={{ color: C.lavender, fontSize: 10, fontWeight: "700" }}>
+                            {item.mood}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      {item.createdAt && (
+                        <Text style={{ color: C.muted, fontSize: 11 }}>
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </Text>
+                      )}
+                      {item._id && (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Delete reading"
+                          disabled={deletingJournalId === item._id}
+                          onPress={() => {
+                            const idToDelete = item._id!;
+                            setDeletingJournalId(idToDelete);
+                            void apiRequest(`/tarot/readings/${idToDelete}`, undefined, true, "DELETE")
+                              .then(() => {
+                                setJournal((prev) => prev.filter((r) => r._id !== idToDelete));
+                                showToast(pt.deletedToast);
+                              })
+                              .catch(() => {})
+                              .finally(() => setDeletingJournalId(null));
+                          }}
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 13,
+                            backgroundColor: "rgba(255, 255, 255, 0.06)",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <Text style={{ color: C.secondary, fontSize: 11 }}>✕</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  </View>
 
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {item.cards?.map((c) => (
-                    <View
-                      key={c.name + c.position}
+                  {item.question ? (
+                    <Text
                       style={{
-                        backgroundColor: "rgba(243, 197, 86, 0.08)",
-                        borderWidth: 1,
-                        borderColor: "rgba(243, 197, 86, 0.2)",
-                        paddingHorizontal: 9,
-                        paddingVertical: 4,
-                        borderRadius: 9,
+                        color: "#F7F3EA",
+                        fontStyle: "italic",
+                        fontSize: 14,
+                        lineHeight: 20,
                       }}
                     >
-                      <Text style={{ color: "#F6E7B8", fontSize: 11, fontWeight: "600" }}>
-                        {c.name} {c.orientation === "reversed" ? "↺" : "↑"}
-                      </Text>
+                      &ldquo;{item.question}&rdquo;
+                    </Text>
+                  ) : null}
+
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {item.cards?.map((c) => (
+                      <View
+                        key={c.name + c.position}
+                        style={{
+                          backgroundColor: "rgba(243, 197, 86, 0.08)",
+                          borderWidth: 1,
+                          borderColor: "rgba(243, 197, 86, 0.2)",
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 9,
+                        }}
+                      >
+                        <Text style={{ color: "#F6E7B8", fontSize: 11, fontWeight: "600" }}>
+                          {c.name} {c.orientation === "reversed" ? "↺" : "↑"}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  {item.note ? (
+                    <Text
+                      style={{
+                        color: C.secondary,
+                        fontStyle: "italic",
+                        fontSize: 12.5,
+                        lineHeight: 18,
+                      }}
+                    >
+                      &ldquo;{item.note}&rdquo;
+                    </Text>
+                  ) : null}
+
+                  {isExpanded && (
+                    <View
+                      style={{
+                        borderTopWidth: 1,
+                        borderTopColor: "rgba(255, 255, 255, 0.1)",
+                        paddingTop: 10,
+                        gap: 8,
+                      }}
+                    >
+                      {item.cards?.map((c) => (
+                        <View
+                          key={`exp-${c.name}-${c.position}`}
+                          style={{
+                            borderRadius: 12,
+                            backgroundColor: "rgba(255, 255, 255, 0.04)",
+                            padding: 10,
+                            gap: 3,
+                          }}
+                        >
+                          <Text style={{ color: C.gold, fontSize: 12, fontWeight: "700" }}>
+                            {c.position}: {c.name} ({c.orientation === "reversed" ? "Rev" : "Up"})
+                          </Text>
+                          <Text style={{ color: C.text, fontSize: 11.5 }}>
+                            {c.meaning}
+                          </Text>
+                          {!!(c.topicInsight || c.advice) && (
+                            <Text style={{ color: C.muted, fontSize: 11, lineHeight: 16 }}>
+                              {c.topicInsight || c.advice}
+                            </Text>
+                          )}
+                        </View>
+                      ))}
+                      <Pressable
+                        onPress={() => onReading({ ...item, fromJournal: true })}
+                        style={{ alignSelf: "flex-start", paddingTop: 2 }}
+                      >
+                        <Text style={{ color: C.gold, fontSize: 12, fontWeight: "700" }}>
+                          Open Full Reading →
+                        </Text>
+                      </Pressable>
                     </View>
-                  ))}
+                  )}
+
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Pressable
+                      onPress={() =>
+                        setExpandedJournalId(isExpanded ? null : entryKey)
+                      }
+                    >
+                      <Text style={{ color: C.gold, fontSize: 11.5, fontWeight: "600" }}>
+                        {isExpanded ? pt.collapseMeanings : pt.expandMeanings}
+                      </Text>
+                    </Pressable>
+                    {!isExpanded && (
+                      <Pressable
+                        onPress={() => onReading({ ...item, fromJournal: true })}
+                      >
+                        <Text style={{ color: C.secondary, fontSize: 11.5, fontWeight: "600" }}>
+                          View →
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
                 </View>
-              </Pressable>
-            ))
+              );
+            })
           )}
         </View>
       ) : (
@@ -1118,6 +1256,46 @@ export function TarotScreen({
                 })}
               </View>
             </View>
+
+            {/* Include Reversed Cards Toggle */}
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: includeReversed }}
+              accessibilityLabel={pt.includeReversed}
+              onPress={() => setIncludeReversed((v) => !v)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingVertical: 2,
+              }}
+            >
+              <Text style={{ color: C.secondary, fontSize: 12.5, fontWeight: "600" }}>
+                {pt.includeReversed}
+              </Text>
+              <View
+                style={{
+                  width: 38,
+                  height: 22,
+                  borderRadius: 11,
+                  padding: 2,
+                  backgroundColor: includeReversed
+                    ? C.lavender
+                    : "rgba(255, 255, 255, 0.16)",
+                  justifyContent: "center",
+                  alignItems: includeReversed ? "flex-end" : "flex-start",
+                }}
+              >
+                <View
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    backgroundColor: "#F8FAFC",
+                  }}
+                />
+              </View>
+            </Pressable>
 
             <SacredDivider />
 

@@ -1,14 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { ZodiacBadge, ZodiacIcon } from "../components/ZodiacBadge";
-import { Horoscope, Language, NameSign, PanchangData, Screen } from "../types";
+import { ZodiacPickerModal } from "../components/ZodiacPickerModal";
+import { Horoscope, KundliData, Language, NameSign, PanchangData, Screen } from "../types";
 import { apiRequest } from "../../session";
 import { C, disclaimer } from "../theme/colors";
 import { AppBannerAd } from "../ads/AppBannerAd";
 import { useEntitlements } from "../billing/EntitlementService";
 import { PANCHANG_GUIDE } from "../theme/astroGuide";
-import { getCopy, getMonetizationCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy, getPrototypeCopy } from "../theme/i18n";
+import {
+  getDailyEnergyScores,
+  getLunarPhaseInfo,
+  getZodiacMeta,
+  ZODIAC_CATALOG,
+} from "../theme/zodiacMeta";
 import { s } from "../theme/styles";
 
 export function HomeScreen({
@@ -16,6 +23,7 @@ export function HomeScreen({
   language = "English",
   nameSign,
   sunSign,
+  kundli,
   horoscope,
   horoscopeLoading,
   horoscopeError,
@@ -27,6 +35,7 @@ export function HomeScreen({
   language?: Language;
   nameSign: NameSign | null;
   sunSign: string | null;
+  kundli?: KundliData | null;
   horoscope: Horoscope | null;
   horoscopeLoading: boolean;
   horoscopeError: string;
@@ -36,9 +45,58 @@ export function HomeScreen({
 }) {
   const [panchang, setPanchang] = useState<PanchangData | null>(null);
   const [showPanchangGuide, setShowPanchangGuide] = useState(false);
+  const [previewSign, setPreviewSign] = useState<string | null>(null);
+  const [previewHoroscope, setPreviewHoroscope] = useState<Horoscope | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [signPickerOpen, setSignPickerOpen] = useState(false);
   const { creditsBalance, isPremium } = useEntitlements();
   const t = getCopy(language);
   const sc = getMonetizationCopy(language).share;
+  const pc = getPrototypeCopy(language).home;
+
+  const userDefaultSign = nameSign?.name || sunSign || horoscope?.sign || "Aries";
+  const activeExploreSign = previewSign || userDefaultSign;
+  const isPreviewingOther =
+    Boolean(previewSign) &&
+    previewSign!.toLowerCase() !== userDefaultSign.toLowerCase();
+  const activeMeta = getZodiacMeta(activeExploreSign);
+  const displayedHoroscope = isPreviewingOther ? previewHoroscope : horoscope;
+  const displayedHoroscopeLoading = isPreviewingOther
+    ? previewLoading
+    : horoscopeLoading;
+  const energyMeters = getDailyEnergyScores(activeMeta.name, panchang?.date);
+  const lunar = getLunarPhaseInfo(panchang);
+  const moonDisplaySign = kundli?.moonSign || panchang?.moonSign || activeMeta.name;
+  const risingDisplaySign = kundli?.ascendant?.sign || pc.risingUnknown;
+
+  useEffect(() => {
+    if (!previewSign || previewSign.toLowerCase() === userDefaultSign.toLowerCase()) {
+      setPreviewHoroscope(null);
+      setPreviewLoading(false);
+      return;
+    }
+    let active = true;
+    setPreviewLoading(true);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+    apiRequest(
+      `/public/preview?sign=${encodeURIComponent(previewSign)}&language=${encodeURIComponent(language)}&tz=${encodeURIComponent(tz)}`,
+      undefined,
+      false,
+      "GET",
+    )
+      .then((res) => {
+        if (active && res?.horoscope) {
+          setPreviewHoroscope(res.horoscope as Horoscope);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [previewSign, userDefaultSign, language]);
 
   useEffect(() => {
     if (!token) return;
@@ -147,14 +205,47 @@ export function HomeScreen({
         </View>
       </View>
 
+      {/* Big Three Quick Snapshot Strip */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+      >
+        {[
+          { icon: "☉", color: C.gold, label: `${pc.sunTag}: ${sunSign || nameSign?.name || "—"}` },
+          { icon: "☽", color: C.lavender, label: `${pc.moonTag}: ${moonDisplaySign}` },
+          { icon: "↑", color: C.gold, label: `${pc.risingTag}: ${risingDisplaySign}` },
+        ].map((pill) => (
+          <View
+            key={pill.label}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 7,
+              borderRadius: 999,
+              backgroundColor: C.glass,
+              borderWidth: 1,
+              borderColor: C.border,
+            }}
+          >
+            <Text style={{ color: pill.color, fontSize: 12.5 }}>{pill.icon}</Text>
+            <Text style={{ color: C.text, fontSize: 12, fontWeight: "600" }}>
+              {pill.label}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
+
       {/* Celestial Identity Card */}
       <View
         style={[
           s.card,
           {
             padding: 18,
-            borderColor: "rgba(243, 197, 86, 0.25)",
-            backgroundColor: "rgba(255, 255, 255, 0.04)",
+            borderColor: C.borderGold,
+            backgroundColor: C.glass,
           },
         ]}
       >
@@ -240,21 +331,42 @@ export function HomeScreen({
               {t.horoscopeEyebrow}
             </Text>
           </View>
-          {horoscope?.sign && (
-            <View
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            {isPreviewingOther && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setPreviewSign(null)}
+                style={{
+                  backgroundColor: "rgba(255, 255, 255, 0.08)",
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ color: C.secondary, fontSize: 10.5, fontWeight: "600" }}>
+                  ↺ {pc.resetSignBtn}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Switch sign (${activeMeta.name})`}
+              onPress={() => setSignPickerOpen(true)}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 5,
-                backgroundColor: "rgba(243, 197, 86, 0.12)",
+                backgroundColor: "rgba(243, 197, 86, 0.14)",
                 borderWidth: 1,
-                borderColor: "rgba(243, 197, 86, 0.3)",
+                borderColor: "rgba(243, 197, 86, 0.38)",
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 borderRadius: 12,
               }}
             >
-              <ZodiacIcon sign={horoscope.sign} size={12} color="#F6E7B8" />
+              <ZodiacIcon sign={activeMeta.name} size={12} color="#F6E7B8" />
               <Text
                 style={{
                   color: "#F6E7B8",
@@ -262,15 +374,15 @@ export function HomeScreen({
                   fontWeight: "700",
                 }}
               >
-                {horoscope.sign}
+                {activeMeta.name} ▾
               </Text>
-            </View>
-          )}
+            </Pressable>
+          </View>
         </View>
 
-        {horoscopeLoading ? (
+        {displayedHoroscopeLoading ? (
           <Text style={s.sub}>{t.horoscopeLoading}</Text>
-        ) : horoscope ? (
+        ) : displayedHoroscope ? (
           <>
             {/* Horoscope Oracle Verse */}
             <Text
@@ -282,7 +394,7 @@ export function HomeScreen({
                 letterSpacing: 0.2,
               }}
             >
-              "{horoscope.text}"
+              "{displayedHoroscope.text}"
             </Text>
 
             {/* Sacred Divider */}
@@ -340,7 +452,7 @@ export function HomeScreen({
                   lineHeight: 21,
                 }}
               >
-                {horoscope.advice}
+                {displayedHoroscope.advice}
               </Text>
             </View>
 
@@ -379,7 +491,7 @@ export function HomeScreen({
                 <Text style={{ color: C.secondary, fontSize: 12 }}>
                   {t.luckyColorLabel}:{" "}
                   <Text style={{ color: C.text, fontWeight: "700" }}>
-                    {horoscope.luckyColor}
+                    {displayedHoroscope.luckyColor}
                   </Text>
                 </Text>
               </View>
@@ -403,7 +515,7 @@ export function HomeScreen({
                 <Text style={{ color: C.secondary, fontSize: 12 }}>
                   {t.luckyNumberLabel}:{" "}
                   <Text style={{ color: C.text, fontWeight: "700" }}>
-                    {horoscope.luckyNumber}
+                    {displayedHoroscope.luckyNumber}
                   </Text>
                 </Text>
               </View>
@@ -424,6 +536,192 @@ export function HomeScreen({
             )}
           </View>
         )}
+      </View>
+
+      {/* 4 Cosmic Energy Meters */}
+      <View
+        style={{
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: C.border,
+          backgroundColor: C.glass,
+          padding: 18,
+          gap: 12,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              color: C.text,
+              fontSize: 15,
+              fontFamily: "CormorantGaramond_700Bold",
+              letterSpacing: 0.4,
+            }}
+          >
+            {pc.metersTitle}
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>
+            {pc.rulerPrefix}: {activeMeta.ruler}
+          </Text>
+        </View>
+
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 10,
+            justifyContent: "space-between",
+          }}
+        >
+          {[
+            { label: pc.meters.love, val: energyMeters.love, color: "#F472B6" },
+            { label: pc.meters.career, val: energyMeters.career, color: C.gold },
+            { label: pc.meters.intuition, val: energyMeters.intuition, color: C.lavender },
+            { label: pc.meters.vitality, val: energyMeters.vitality, color: C.online },
+          ].map((meter) => (
+            <View
+              key={meter.label}
+              style={{
+                width: "48%",
+                backgroundColor: "rgba(255, 255, 255, 0.035)",
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: "rgba(255, 255, 255, 0.06)",
+                padding: 12,
+                gap: 7,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text style={{ color: C.secondary, fontSize: 11.5 }}>
+                  {meter.label}
+                </Text>
+                <Text style={{ color: C.text, fontSize: 12, fontWeight: "700" }}>
+                  {meter.val}%
+                </Text>
+              </View>
+              <View
+                style={{
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: "rgba(255, 255, 255, 0.1)",
+                  overflow: "hidden",
+                }}
+              >
+                <View
+                  style={{
+                    height: "100%",
+                    width: `${meter.val}%`,
+                    borderRadius: 3,
+                    backgroundColor: meter.color,
+                  }}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Lunar Phase Card */}
+      <View
+        style={{
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: C.border,
+          backgroundColor: C.glass,
+          padding: 16,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+        }}
+      >
+        <View
+          style={{
+            width: 60,
+            height: 60,
+            borderRadius: 18,
+            backgroundColor: "rgba(11, 13, 23, 0.82)",
+            borderWidth: 1,
+            borderColor: "rgba(167, 139, 250, 0.28)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Svg width={44} height={44} viewBox="0 0 64 64">
+            <Circle
+              cx="32"
+              cy="32"
+              r="22"
+              fill="#181C36"
+              stroke={C.lavender}
+              strokeWidth="1"
+              strokeOpacity="0.38"
+            />
+            {lunar.illuminationPct >= 88 ? (
+              <Circle cx="32" cy="32" r="20" fill="#E6C27A" fillOpacity="0.92" />
+            ) : lunar.illuminationPct <= 10 ? (
+              <Circle
+                cx="32"
+                cy="32"
+                r="20"
+                fill="#181C36"
+                stroke="#E6C27A"
+                strokeWidth="1.2"
+                strokeOpacity="0.45"
+              />
+            ) : (
+              <Path
+                d={
+                  lunar.isWaxing
+                    ? "M28 11 A21 21 0 1 1 28 53 A15 21 0 1 0 28 11 Z"
+                    : "M36 11 A21 21 0 1 0 36 53 A15 21 0 1 1 36 11 Z"
+                }
+                fill="#E6C27A"
+              />
+            )}
+            <Circle cx="18" cy="18" r="1.2" fill="#F8FAFC" opacity="0.7" />
+            <Circle cx="48" cy="44" r="1" fill={C.lavender} opacity="0.85" />
+          </Svg>
+        </View>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Text
+            style={{
+              color: C.lavender,
+              fontSize: 10.5,
+              fontWeight: "700",
+              letterSpacing: 1.5,
+              textTransform: "uppercase",
+            }}
+          >
+            {pc.lunarEyebrow(lunar.illuminationPct)}
+          </Text>
+          <Text
+            style={{
+              color: C.text,
+              fontSize: 15,
+              fontFamily: "CormorantGaramond_700Bold",
+            }}
+          >
+            {lunar.phaseLabel} · {moonDisplaySign}
+          </Text>
+          <Text style={{ color: C.secondary, fontSize: 12, lineHeight: 17 }}>
+            {kundli?.transits?.sadeSati?.summary ||
+              (panchang
+                ? `${panchang.tithi} · ${panchang.nakshatra.name} (${panchang.nakshatra.lord})`
+                : pc.lunarTransitFallback)}
+          </Text>
+        </View>
       </View>
 
       {/* Today's Vedic Panchang Almanac Card */}
@@ -590,10 +888,93 @@ export function HomeScreen({
         </View>
       )}
 
+      {/* 12-Sign Horizontal Quick Explorer */}
+      <View style={{ gap: 10 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              color: C.text,
+              fontSize: 15,
+              fontFamily: "CormorantGaramond_700Bold",
+              letterSpacing: 0.4,
+            }}
+          >
+            {pc.exploreSignsTitle}
+          </Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>{pc.swipeHint}</Text>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+        >
+          {ZODIAC_CATALOG.map((z) => {
+            const active =
+              z.name.toLowerCase() === activeMeta.name.toLowerCase();
+            return (
+              <Pressable
+                key={z.id}
+                accessibilityRole="button"
+                accessibilityLabel={z.name}
+                accessibilityState={{ selected: active }}
+                onPress={() =>
+                  setPreviewSign(
+                    z.name.toLowerCase() === userDefaultSign.toLowerCase()
+                      ? null
+                      : z.name,
+                  )
+                }
+                style={{
+                  width: 68,
+                  paddingVertical: 11,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: active ? C.borderGold : C.border,
+                  backgroundColor: active ? C.glassGold : C.glass,
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Text style={{ fontSize: 18 }}>{z.glyph}</Text>
+                <Text
+                  style={{
+                    color: active ? C.gold : C.secondary,
+                    fontSize: 10.5,
+                    fontWeight: active ? "700" : "500",
+                  }}
+                >
+                  {z.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
         <Text style={[s.disclaimer, { textAlign: "center", marginTop: 2 }]}>
           {disclaimer}
         </Text>
       </ScrollView>
+      <ZodiacPickerModal
+        visible={signPickerOpen}
+        selectedSign={activeMeta.name}
+        title={pc.pickerTitle}
+        onSelect={(chosen) =>
+          setPreviewSign(
+            chosen.toLowerCase() === userDefaultSign.toLowerCase()
+              ? null
+              : chosen,
+          )
+        }
+        onClose={() => setSignPickerOpen(false)}
+      />
       <AppBannerAd bottomSpacing={86} />
     </View>
   );

@@ -1136,3 +1136,186 @@ export function getMonetizationCopy(language: Language) {
   if (language === "Hinglish") return hinglish;
   return english;
 }
+
+export function getPrototypeCopy(language: Language) {
+  const hindi = {
+    home: {
+      sunTag: "सूर्य",
+      moonTag: "चंद्र",
+      risingTag: "लग्न",
+      risingUnknown: "सौर कुंडली",
+      metersTitle: "कॉस्मिक ऊर्जा मीटर",
+      rulerPrefix: "स्वामी",
+      meters: {
+        love: "प्रेम",
+        career: "करियर",
+        intuition: "अंतर्ज्ञान",
+        vitality: "ऊर्जा",
+      },
+      lunarEyebrow: (pct: number) => `चंद्र कला • ${pct}%`,
+      lunarTransitFallback: "शुक्र और चंद्रमा आज शांत संवाद और भावनात्मक स्पष्टता का समर्थन करते हैं।",
+      exploreSignsTitle: "सभी 12 राशियाँ देखें",
+      swipeHint: "स्वाइप करें →",
+      previewPill: "प्रीव्यू",
+      resetSignBtn: "मेरी राशि पर लौटें",
+      pickerTitle: "राशि चुनें",
+    },
+    kundli: {
+      wheelStyle: "चक्र (Wheel)",
+      allAspects: "सभी दृष्टियाँ",
+      harmonious: "शुभ (Harmonious)",
+      challenging: "तीव्र (Challenging)",
+      wheelHint: "किसी भी ग्रह पर टैप कर उसकी स्थिति और दृष्टि देखें",
+      inspectInWheel: "चक्र में देखें →",
+    },
+    match: {
+      kundliModeBtn: "कुंडली मिलान (36 गुण)",
+      quickSignBtn: "त्वरित राशि मिलान",
+      tapToChange: "बदलने के लिए टैप करें",
+      matchPctLabel: "मिलान",
+      breakdownTitle: "सिनास्ट्री विश्लेषण",
+      pickSignTitle: "राशि चुनें",
+      bars: {
+        emotional: "भावनात्मक जुड़ाव",
+        communication: "संवाद सामंजस्य",
+        chemistry: "आकर्षण एवं केमिस्ट्री",
+        longTerm: "दीर्घकालिक संभावना",
+      },
+    },
+    tarot: {
+      includeReversed: "उलटे (Reversed) कार्ड शामिल करें",
+      awaitingTouchTitle: "आपके स्पर्श की प्रतीक्षा",
+      awaitingTouchBody: "अपना संदेश देखने के लिए ऊपर किसी भी कार्ड पर टैप करें।",
+      logJournalTitle: "टैरो जर्नल में सहेजें",
+      moodLabel: "आपका भाव चुनें",
+      reflectionPlaceholder: "आज ये कार्ड आपसे कैसे जुड़ते हैं, संक्षिप्त नोट लिखें…",
+      saveReflectionBtn: "जर्नल नोट सहेजें",
+      savedToast: "टैरो जर्नल में सहेजा गया",
+      deletedToast: "जर्नल प्रविष्टि हटाई गई",
+      expandMeanings: "कार्ड अर्थ देखें ▾",
+      collapseMeanings: "अर्थ छिपाएँ ▴",
+    },
+  };
+
+  const hinglish = {
+    home: {
+      sunTag: "Sun",
+      moonTag: "Moon",
+      risingTag: "Rising",
+      risingUnknown: "Solar Chart",
+      metersTitle: "Cosmic Energy Meters",
+      rulerPrefix: "Ruler",
+      meters: {
+        love: "Love",
+        career: "Career",
+        intuition: "Intuition",
+        vitality: "Vitality",
+      },
+      lunarEyebrow: (pct: number) => `CHANDRA KALA • ${pct}%`,
+      lunarTransitFallback: "Shukra aur Chandra aaj shaant samvaad aur emotional clarity ka saath dete hain.",
+      exploreSignsTitle: "Sabhi 12 Rashiyaan Dekhein",
+      swipeHint: "Swipe →",
+      previewPill: "Preview",
+      resetSignBtn: "Meri Rashi Par Lautein",
+      pickerTitle: "Zodiac Sign Chunein",
+    },
+    kundli: {
+      wheelStyle: "Wheel",
+      allAspects: "All Aspects",
+      harmonious: "Harmonious",
+      challenging: "Challenging",
+      wheelHint: "Kisi bhi planet node par tap karke uski placement dekhein",
+      inspectInWheel: "Wheel Me Dekhein →",
+    },
+    match: {
+      kundliModeBtn: "Kundli Match (36 pts)",
+      quickSignBtn: "Quick Sign Check",
+      tapToChange: "Badalne ke liye tap karein",
+      matchPctLabel: "Match",
+      breakdownTitle: "Synastry Breakdown",
+      pickSignTitle: "Rashi Chunein",
+      bars: {
+        emotional: "Emotional Bond",
+        communication: "Communication",
+        chemistry: "Chemistry",
+        longTerm: "Long-Term Potential",
+      },
+    },
+    tarot: {
+      includeReversed: "Reversed Cards Shamil Karein",
+      awaitingTouchTitle: "Aapke Touch Ka Intezaar",
+      awaitingTouchBody: "Apna celestial message dekhne ke liye upar kisi bhi card par tap karein.",
+      logJournalTitle: "Tarot Journal Me Save Karein",
+      moodLabel: "Aapka Mood",
+      reflectionPlaceholder: "Aaj ke cards par apna ek chhota reflection note likhein…",
+      saveReflectionBtn: "Journal Note Save Karein",
+      savedToast: "Tarot Journal me save ho gaya",
+      deletedToast: "Journal entry hata di gayi",
+      expandMeanings: "Card meanings dekhein ▾",
+      collapseMeanings: "Chhupayein ▴",
+    },
+  };
+
+  const english = {
+    home: {
+      sunTag: "Sun",
+      moonTag: "Moon",
+      risingTag: "Rising",
+      risingUnknown: "Solar Chart",
+      metersTitle: "Cosmic Energy Meters",
+      rulerPrefix: "Ruler",
+      meters: {
+        love: "Love",
+        career: "Career",
+        intuition: "Intuition",
+        vitality: "Vitality",
+      },
+      lunarEyebrow: (pct: number) => `LUNAR PHASE • ${pct}%`,
+      lunarTransitFallback: "Calm planetary harmony favors sincere dialogue and mindful priorities today.",
+      exploreSignsTitle: "Explore All Signs",
+      swipeHint: "Swipe →",
+      previewPill: "Preview",
+      resetSignBtn: "My Sign",
+      pickerTitle: "Select Zodiac Sign",
+    },
+    kundli: {
+      wheelStyle: "Wheel",
+      allAspects: "All Aspects",
+      harmonious: "Harmonious",
+      challenging: "Challenging",
+      wheelHint: "Tap any planetary glyph to inspect placement",
+      inspectInWheel: "Inspect Wheel →",
+    },
+    match: {
+      kundliModeBtn: "Kundli Match (36 pts)",
+      quickSignBtn: "Quick Sign Check",
+      tapToChange: "Tap to change",
+      matchPctLabel: "Match",
+      breakdownTitle: "Synastry Breakdown",
+      pickSignTitle: "Select Zodiac Sign",
+      bars: {
+        emotional: "Emotional Bond",
+        communication: "Communication",
+        chemistry: "Chemistry",
+        longTerm: "Long-Term Potential",
+      },
+    },
+    tarot: {
+      includeReversed: "Include Reversed Cards",
+      awaitingTouchTitle: "Awaiting Your Touch",
+      awaitingTouchBody: "Tap any face-down card above to unveil its celestial message.",
+      logJournalTitle: "Log to Tarot Journal",
+      moodLabel: "Mood Check-In",
+      reflectionPlaceholder: "Write a quick reflection on how these cards resonate today…",
+      saveReflectionBtn: "Save Reflection Note",
+      savedToast: "Reflection saved to Tarot Journal",
+      deletedToast: "Journal entry removed",
+      expandMeanings: "Tap to view card meanings ▾",
+      collapseMeanings: "Hide meanings ▴",
+    },
+  };
+
+  if (language === "Hindi") return hindi;
+  if (language === "Hinglish") return hinglish;
+  return english;
+}

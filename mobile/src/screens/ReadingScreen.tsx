@@ -1,22 +1,25 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
-  Share,
   Easing,
   Image,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { apiRequest } from "../../session";
 import { Button } from "../components/Button";
+import { showToast } from "../components/Toast";
 import { TarotArt } from "../components/TarotArt";
-import { Language, Screen, TarotReading } from "../types";
+import { Language, Screen, TarotMood, TarotReading } from "../types";
 import { C, disclaimer } from "../theme/colors";
-import { getCopy, getMonetizationCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy, getPrototypeCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 import { maybeRequestStoreReview } from "../utils/storeReview";
 
@@ -361,18 +364,58 @@ export function ReadingScreen({
   onDrawAgain,
   onNavigate,
   onCompletedChange,
+  onReadingUpdated,
 }: {
   reading: TarotReading | null;
   language?: Language;
   onDrawAgain: () => void;
   onNavigate: (s: Screen) => void;
   onCompletedChange?: (completed: boolean) => void;
+  onReadingUpdated?: (updated: TarotReading) => void;
 }) {
   const copy = getCopy(language);
   const t = copy.reading;
   const sc = getMonetizationCopy(language).share;
+  const pt = getPrototypeCopy(language).tarot;
   const topicNames = copy.tarot.topics as Record<string, string>;
   const reviewedForKeyRef = useRef<string | null>(null);
+  const [selectedMood, setSelectedMood] = useState<TarotMood>(
+    reading?.mood || "Reflective",
+  );
+  const [reflectionNote, setReflectionNote] = useState<string>(reading?.note || "");
+  const [savingNote, setSavingNote] = useState(false);
+
+  useEffect(() => {
+    setSelectedMood(reading?.mood || "Reflective");
+    setReflectionNote(reading?.note || "");
+  }, [reading?._id, reading?.mood, reading?.note]);
+
+  const MOODS: TarotMood[] = [
+    "Reflective",
+    "Hopeful",
+    "Grounded",
+    "Curious",
+    "Inspired",
+  ];
+
+  const saveReflection = async () => {
+    if (!reading?._id || savingNote) return;
+    setSavingNote(true);
+    try {
+      const updated = (await apiRequest(
+        `/tarot/readings/${reading._id}`,
+        { mood: selectedMood, note: reflectionNote.trim() },
+        true,
+        "PATCH",
+      )) as TarotReading;
+      onReadingUpdated?.({ ...reading, mood: updated.mood, note: updated.note });
+      showToast(pt.savedToast);
+    } catch {
+      // Non-fatal toast handled silently if offline
+    } finally {
+      setSavingNote(false);
+    }
+  };
 
   const [flippedMap, setFlippedMap] = useState<boolean[]>(() =>
     reading ? reading.cards.map(() => Boolean(reading.fromJournal)) : [],
@@ -595,7 +638,7 @@ export function ReadingScreen({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <SparkleGlyph size={14} />
             <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
-              {t.unveiledStatus(flippedCount, totalCount)}
+              {t.unveiledStatus(flippedCount, totalCount)} · {pt.awaitingTouchTitle}
             </Text>
           </View>
           <Text
@@ -606,7 +649,7 @@ export function ReadingScreen({
               lineHeight: 20,
             }}
           >
-            {t.unlockHint}
+            {pt.awaitingTouchBody}
           </Text>
           <Button label={t.revealAllBtn} onPress={flipAllCards} />
         </View>
@@ -853,6 +896,103 @@ export function ReadingScreen({
               ))}
             </View>
           </View>
+
+          {/* Mood Check-In & Personal Journal Reflection */}
+          {!!reading._id && (
+            <View
+              style={{
+                borderRadius: 22,
+                borderWidth: 1,
+                borderColor: "rgba(167, 139, 250, 0.28)",
+                backgroundColor: C.glass,
+                padding: 18,
+                gap: 12,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    color: C.text,
+                    fontSize: 15.5,
+                    fontFamily: "CormorantGaramond_700Bold",
+                  }}
+                >
+                  {pt.logJournalTitle}
+                </Text>
+                <Text style={{ color: C.muted, fontSize: 11 }}>
+                  {pt.moodLabel}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {MOODS.map((m) => {
+                  const active = selectedMood === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => setSelectedMood(m)}
+                      style={{
+                        paddingHorizontal: 11,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: active
+                          ? "rgba(167, 139, 250, 0.55)"
+                          : C.border,
+                        backgroundColor: active
+                          ? "rgba(167, 139, 250, 0.22)"
+                          : "rgba(255, 255, 255, 0.04)",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: active ? C.lavender : C.secondary,
+                          fontSize: 11.5,
+                          fontWeight: active ? "700" : "500",
+                        }}
+                      >
+                        {m}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <TextInput
+                value={reflectionNote}
+                onChangeText={setReflectionNote}
+                multiline
+                numberOfLines={2}
+                placeholder={pt.reflectionPlaceholder}
+                placeholderTextColor="rgba(196, 196, 204, 0.5)"
+                style={{
+                  minHeight: 62,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: C.border,
+                  backgroundColor: "rgba(255, 255, 255, 0.04)",
+                  color: C.text,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 13,
+                  textAlignVertical: "top",
+                }}
+              />
+
+              <Button
+                label={savingNote ? "Saving…" : pt.saveReflectionBtn}
+                disabled={savingNote}
+                variant="glass"
+                onPress={() => void saveReflection()}
+              />
+            </View>
+          )}
         </Animated.View>
       )}
 

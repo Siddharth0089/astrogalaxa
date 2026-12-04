@@ -4,6 +4,7 @@ import { adManager } from "../ads/AdManager";
 import { useEntitlements } from "../billing/EntitlementService";
 import { Button } from "../components/Button";
 import { ChartStyleMode, ChartVariant, LagnaChart } from "../components/LagnaChart";
+import { NatalWheelChart } from "../components/NatalWheelChart";
 import { PlanetsTable } from "../components/PlanetsTable";
 import { DashaTimeline } from "../components/DashaTimeline";
 import { GunMilanMatch } from "../components/GunMilanMatch";
@@ -16,7 +17,7 @@ import {
   HOUSE_MEANINGS,
   PLANET_MEANINGS,
 } from "../theme/astroGuide";
-import { formatTitleCase, getCopy, getMonetizationCopy } from "../theme/i18n";
+import { formatTitleCase, getCopy, getMonetizationCopy, getPrototypeCopy } from "../theme/i18n";
 import { s } from "../theme/styles";
 
 const SIGN_LORDS: Record<string, string> = {
@@ -85,11 +86,13 @@ export function KundliScreen({
   const t = getCopy(language).kundli;
   const sc = getMonetizationCopy(language).share;
   const mc = getMonetizationCopy(language).store;
+  const pc = getPrototypeCopy(language).kundli;
   const { unlockedReports } = useEntitlements();
   const hasAnnualReport = unlockedReports.includes("report_annual_forecast");
   const [tab, setTab] = useState<"Chart" | "Planets" | "Match" | "Insights" | "Dasha">("Chart");
   const [chartType, setChartType] = useState<ChartVariant>("lagna");
-  const [chartStyle, setChartStyle] = useState<ChartStyleMode>("north");
+  const [chartStyle, setChartStyle] = useState<ChartStyleMode | "wheel">("north");
+  const [selectedPlanetId, setSelectedPlanetId] = useState<string>("Moon");
   const [showChartGuide, setShowChartGuide] = useState(false);
   const [showAvakhadaGuide, setShowAvakhadaGuide] = useState(false);
   const matchHasReportRef = useRef(false);
@@ -308,12 +311,13 @@ export function KundliScreen({
               })}
             </View>
 
-            {/* North Indian vs South Indian Style Switcher */}
+            {/* North Indian vs South Indian vs Circular Wheel Style Switcher */}
             <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 6 }}>
               {(
                 [
                   { id: "north" as const, label: t.northStyle },
                   { id: "south" as const, label: t.southStyle },
+                  { id: "wheel" as const, label: pc.wheelStyle },
                 ] as const
               ).map((st) => {
                 const isActive = chartStyle === st.id;
@@ -350,11 +354,21 @@ export function KundliScreen({
           </View>
 
           {/* Chart Component */}
-          <LagnaChart
-            data={kundli}
-            chartType={activeChartType}
-            chartStyle={chartStyle}
-          />
+          {chartStyle === "wheel" ? (
+            <NatalWheelChart
+              data={kundli}
+              chartType={activeChartType}
+              language={language}
+              selectedPlanetId={selectedPlanetId}
+              onSelectPlanet={setSelectedPlanetId}
+            />
+          ) : (
+            <LagnaChart
+              data={kundli}
+              chartType={activeChartType}
+              chartStyle={chartStyle}
+            />
+          )}
 
           {/* Active Chart Explanation & Tap-to-Learn Houses Guide */}
           <View
@@ -607,7 +621,15 @@ export function KundliScreen({
           />
         </View>
       ) : tab === "Planets" ? (
-        <PlanetsTable planets={kundli.planets} language={language} />
+        <PlanetsTable
+          planets={kundli.planets}
+          language={language}
+          onInspectPlanet={(planetId) => {
+            setSelectedPlanetId(planetId);
+            setChartStyle("wheel");
+            setTab("Chart");
+          }}
+        />
       ) : tab === "Match" ? (
         <GunMilanMatch
           language={language}

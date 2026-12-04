@@ -918,4 +918,86 @@ describe("astrologers and unavailable AI", () => {
     const refreshed = await models.User.findById(user._id).lean();
     expect(refreshed?.creditsBalance).toBe(0);
   });
+
+  it("saves tarot mood & personal reflection notes and soft-deletes journal entries without resetting quota", async () => {
+    const cards = await models.TarotCard.find().sort({ number: 1 }).limit(3);
+    const cardIds = cards.map((c) => c.id);
+    const owner = await models.User.create({
+      email: "tarot-journal-notes@example.test",
+      role: "user",
+    });
+    const stranger = await models.User.create({
+      email: "tarot-journal-stranger@example.test",
+      role: "user",
+    });
+    const ownerSession = await models.Session.create({
+      userId: owner._id,
+      refreshTokenHash: "journal-notes-sess",
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const strangerSession = await models.Session.create({
+      userId: stranger._id,
+      refreshTokenHash: "journal-stranger-sess",
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const ownerToken = jwt.sign(
+      { sub: owner._id.toString(), sid: ownerSession._id.toString() },
+      secret,
+    );
+    const strangerToken = jwt.sign(
+      { sub: stranger._id.toString(), sid: strangerSession._id.toString() },
+      secret,
+    );
+
+    const created = await request(app)
+      .post("/tarot/readings")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ topic: "Love", mode: "threeCard", cardIds, mood: "Curious" });
+    expect(created.status).toBe(201);
+    const readingId = created.body.data._id as string;
+    expect(created.body.data.mood).toBe("Curious");
+
+    // Stranger cannot patch or delete another user's reading
+    expect(
+      (
+        await request(app)
+          .patch(`/tarot/readings/${readingId}`)
+          .set("Authorization", `Bearer ${strangerToken}`)
+          .send({ mood: "Hopeful", note: "Attempted hijack" })
+      ).status,
+    ).toBe(404);
+
+    // Owner updates mood + reflection note
+    const patched = await request(app)
+      .patch(`/tarot/readings/${readingId}`)
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({ mood: "Inspired", note: "The Star reminded me to stay patient." });
+    expect(patched.status).toBe(200);
+    expect(patched.body.data.mood).toBe("Inspired");
+    expect(patched.body.data.note).toBe("The Star reminded me to stay patient.");
+
+    const listBefore = await request(app)
+      .get("/tarot/readings")
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listBefore.status).toBe(200);
+    expect(listBefore.body.data.some((r: { _id: string }) => r._id === readingId)).toBe(true);
+
+    // Soft-delete from journal
+    const deleted = await request(app)
+      .delete(`/tarot/readings/${readingId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data.deleted).toBe(true);
+
+    const listAfter = await request(app)
+      .get("/tarot/readings")
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(listAfter.body.data.some((r: { _id: string }) => r._id === readingId)).toBe(false);
+
+    // Quota remains consumed so deleting cannot bypass daily limits
+    const quotaAfter = await request(app)
+      .get("/tarot/quota")
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(quotaAfter.body.data.byMode.threeCard.usedToday).toBe(3);
+  });
 });

@@ -1,12 +1,15 @@
 export const C = {
-  bg: "#000",
+  bg: "#0B0D17",
   text: "#F5F5F7",
   secondary: "#C4C4CC",
   muted: "#B0B0B8",
   gold: "#E8B64C",
+  lavender: "#A78BFA",
   onGold: "#111",
-  glass: "rgba(217,217,217,.18)",
-  border: "rgba(255,255,255,.22)",
+  glass: "rgba(19, 22, 41, 0.72)",
+  glassGold: "rgba(230, 194, 122, 0.14)",
+  border: "rgba(255, 255, 255, 0.12)",
+  borderGold: "rgba(230, 194, 122, 0.34)",
   online: "#7FE0A8",
 } as const;
 

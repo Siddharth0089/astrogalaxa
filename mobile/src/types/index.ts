@@ -131,6 +131,13 @@ export type Planet = {
   d10House?: number | null;
 };
 
+export type TarotMood =
+  | "Reflective"
+  | "Hopeful"
+  | "Grounded"
+  | "Curious"
+  | "Inspired";
+
 export type TarotReading = {
   _id?: string;
   mode?: "daily" | "threeCard" | "yesNo";
@@ -155,6 +162,8 @@ export type TarotReading = {
     yesNo?: string;
   }[];
   interpretation?: string;
+  mood?: TarotMood | null;
+  note?: string | null;
   createdAt?: string;
   fromJournal?: boolean;
 };

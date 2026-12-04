@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { CormorantGaramond_700Bold } from "@expo-google-fonts/cormorant-garamond";
 import { registerForPushNotificationsAsync } from "./src/utils/pushNotifications";
@@ -48,6 +49,7 @@ import { Galaxy } from "./src/components/Galaxy";
 import { Button } from "./src/components/Button";
 import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { BottomNav } from "./src/components/BottomNav";
+import { ScreenFadeView, ToastHost } from "./src/components/Toast";
 
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { OtpScreen } from "./src/screens/OtpScreen";
@@ -281,7 +283,8 @@ export default function App() {
 
   useEffect(() => {
     const needsKundli =
-      screen === "kundli" || (screen === "chat" && !kundliRef.current);
+      screen === "kundli" ||
+      ((screen === "chat" || screen === "home") && !kundliRef.current);
     if (!needsKundli || !token) return;
     let active = true;
     const isKundliScreen = screen === "kundli";
@@ -641,8 +644,9 @@ export default function App() {
   if (sessionLoading || sessionError)
     return (
       <SafeAreaProvider>
-        <SafeAreaView style={s.safe}>
-          <Galaxy>
+        <Galaxy>
+          <StatusBar style="light" translucent backgroundColor="transparent" />
+          <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }}>
             <View
               style={{
                 flex: 1,
@@ -661,8 +665,8 @@ export default function App() {
                 />
               )}
             </View>
-          </Galaxy>
-        </SafeAreaView>
+          </SafeAreaView>
+        </Galaxy>
       </SafeAreaProvider>
     );
 
@@ -739,6 +743,7 @@ export default function App() {
         language={language}
         nameSign={nameSign}
         sunSign={sunSign}
+        kundli={kundli}
         horoscope={horoscope}
         horoscopeLoading={horoscopeLoading}
         horoscopeError={horoscopeError}
@@ -809,6 +814,7 @@ export default function App() {
         onCompletedChange={(done) => {
           readingCompletedRef.current = done;
         }}
+        onReadingUpdated={(updated) => setReading(updated)}
         onDrawAgain={() => {
           const wasCompleted =
             readingCompletedRef.current && !reading?.fromJournal;
@@ -884,8 +890,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <SafeAreaProvider>
-        <SafeAreaView style={s.safe}>
-          <Galaxy>
+        <Galaxy>
+          <StatusBar style="light" translucent backgroundColor="transparent" />
+          <SafeAreaView style={{ flex: 1, backgroundColor: "transparent" }}>
             {__DEV__ && process.env.EXPO_PUBLIC_UI_PREVIEW === "true" && (
               <View style={{ height: 50, backgroundColor: "#262018" }}>
                 <ScrollView
@@ -932,7 +939,9 @@ export default function App() {
                 </ScrollView>
               </View>
             )}
-            <View style={{ flex: 1 }}>{body}</View>
+            <View style={{ flex: 1 }}>
+              <ScreenFadeView screenKey={screen}>{body}</ScreenFadeView>
+            </View>
             {(["home", "kundli", "tarot", "profile"] as Screen[]).includes(
               screen,
             ) && (
@@ -943,8 +952,17 @@ export default function App() {
                 language={language}
               />
             )}
-          </Galaxy>
-        </SafeAreaView>
+            <ToastHost
+              bottomOffset={
+                (["home", "kundli", "tarot", "profile"] as Screen[]).includes(
+                  screen,
+                )
+                  ? 88
+                  : 28
+              }
+            />
+          </SafeAreaView>
+        </Galaxy>
       </SafeAreaProvider>
     </ErrorBoundary>
   );

@@ -1062,7 +1062,10 @@ tarotRouter.get(
 tarotRouter.get(
   "/readings",
   asyncRoute(async (req: AuthRequest, res) => {
-    const readings = await TarotReading.find({ userId: req.userId })
+    const readings = await TarotReading.find({
+      userId: req.userId,
+      journalHidden: { $ne: true },
+    })
       .sort({ createdAt: -1 })
       .limit(30)
       .lean();
@@ -1072,12 +1075,14 @@ tarotRouter.get(
 tarotRouter.post(
   "/readings",
   asyncRoute(async (req: AuthRequest, res) => {
-    const { topic, cardIds, mode = "threeCard", question, orientations = [], useCredit } = z
+    const { topic, cardIds, mode = "threeCard", question, orientations = [], mood, note, useCredit } = z
       .object({
         topic: z.enum(["Career", "Love", "Health", "Money", "General"]).default("General"),
         mode: z.enum(["daily", "threeCard", "yesNo"]).optional(),
         question: z.string().trim().max(500).optional(),
         orientations: z.array(z.enum(["upright", "reversed"])).optional(),
+        mood: z.enum(["Reflective", "Hopeful", "Grounded", "Curious", "Inspired"]).optional(),
+        note: z.string().trim().max(600).optional(),
         useCredit: z.boolean().optional(),
         cardIds: z
           .array(
@@ -1260,6 +1265,8 @@ Synthesize a cohesive 2-paragraph narrative reading interpreting these cards spe
       question: question ?? null,
       cards: drawnCards,
       interpretation,
+      mood: mood ?? null,
+      note: note ?? null,
     });
     await recordMonetizationEvent({
       userId: req.userId,
@@ -1282,6 +1289,52 @@ tarotRouter.get(
     if (!reading)
       throw new AppError(404, "READING_NOT_FOUND", "Reading not found");
     ok(res, reading);
+  }),
+);
+tarotRouter.patch(
+  "/readings/:id",
+  asyncRoute(async (req: AuthRequest, res) => {
+    const id = z
+      .string()
+      .regex(/^[a-f\d]{24}$/i)
+      .parse(req.params.id);
+    const body = z
+      .object({
+        mood: z
+          .enum(["Reflective", "Hopeful", "Grounded", "Curious", "Inspired"])
+          .optional(),
+        note: z.string().trim().max(600).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const updates: Record<string, unknown> = {};
+    if (body.mood !== undefined) updates.mood = body.mood;
+    if (body.note !== undefined) updates.note = body.note || null;
+    const updated = await TarotReading.findOneAndUpdate(
+      { _id: id, userId: req.userId },
+      { $set: updates },
+      { new: true },
+    );
+    if (!updated)
+      throw new AppError(404, "READING_NOT_FOUND", "Reading not found");
+    ok(res, updated);
+  }),
+);
+tarotRouter.delete(
+  "/readings/:id",
+  asyncRoute(async (req: AuthRequest, res) => {
+    const id = z
+      .string()
+      .regex(/^[a-f\d]{24}$/i)
+      .parse(req.params.id);
+    const updated = await TarotReading.findOneAndUpdate(
+      { _id: id, userId: req.userId },
+      { $set: { journalHidden: true } },
+      { new: true },
+    );
+    if (!updated)
+      throw new AppError(404, "READING_NOT_FOUND", "Reading not found");
+    ok(res, { id, deleted: true });
   }),
 );
 export const chatRouter = Router();

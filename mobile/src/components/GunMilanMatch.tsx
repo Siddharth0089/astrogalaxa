@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, Share, Text, TextInput, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { ApiError, apiRequest } from "../../session";
 import { adManager } from "../ads/AdManager";
 import { getIsAdFreeUser, subscribeAdFreeUser } from "../ads/adConfig";
@@ -9,9 +10,106 @@ import { entitlementService, useEntitlements } from "../billing/EntitlementServi
 import { GunMilanResult, Language, Place } from "../types";
 import { Button } from "./Button";
 import { Field } from "./Field";
+import { ZodiacPickerModal } from "./ZodiacPickerModal";
 import { C } from "../theme/colors";
-import { getCopy, getMonetizationCopy } from "../theme/i18n";
+import { getCopy, getMonetizationCopy, getPrototypeCopy } from "../theme/i18n";
+import { computeQuickSignSynastry } from "../theme/zodiacMeta";
 import { s } from "../theme/styles";
+
+function AnimatedScoreRing({
+  targetPct,
+  primaryText,
+  subText,
+  accentColor,
+}: {
+  targetPct: number;
+  primaryText: string;
+  subText: string;
+  accentColor: string;
+}) {
+  const [animPct, setAnimPct] = useState(0);
+  const clampedTarget = Math.max(0, Math.min(100, targetPct));
+
+  useEffect(() => {
+    let rafId: number | null = null;
+    const start = Date.now();
+    const duration = 720;
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setAnimPct(clampedTarget * eased);
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    setAnimPct(0);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [clampedTarget]);
+
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference - (animPct / 100) * circumference;
+
+  return (
+    <View
+      style={{
+        width: 140,
+        height: 140,
+        justifyContent: "center",
+        alignItems: "center",
+        position: "relative",
+      }}
+    >
+      <Svg
+        width={140}
+        height={140}
+        viewBox="0 0 140 140"
+        style={{ transform: [{ rotate: "-90deg" }] }}
+      >
+        <Circle
+          cx={70}
+          cy={70}
+          r={radius}
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.08)"
+          strokeWidth={9}
+        />
+        <Circle
+          cx={70}
+          cy={70}
+          r={radius}
+          fill="none"
+          stroke={accentColor}
+          strokeWidth={9}
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={dashOffset}
+        />
+      </Svg>
+      <View
+        style={{
+          position: "absolute",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 30,
+            fontWeight: "800",
+            color: accentColor,
+          }}
+        >
+          {primaryText}
+        </Text>
+        <Text style={{ color: C.secondary, fontSize: 11.5 }}>{subText}</Text>
+      </View>
+    </View>
+  );
+}
 
 export function GunMilanMatch({
   language = "English",
@@ -29,8 +127,13 @@ export function GunMilanMatch({
   const t = getCopy(language).kundli.match;
   const sc = getMonetizationCopy(language).share;
   const uc = getMonetizationCopy(language).unlock;
+  const pc = getPrototypeCopy(language).match;
   const { unlockedReports } = useEntitlements();
   const hasLoveReport = unlockedReports.includes("report_love_compatibility");
+  const [matchMode, setMatchMode] = useState<"kundli" | "quick">("kundli");
+  const [signA, setSignA] = useState("Pisces");
+  const [signB, setSignB] = useState("Scorpio");
+  const [pickingSlot, setPickingSlot] = useState<"A" | "B" | null>(null);
   const [partnerName, setPartnerName] = useState("");
   const [dob, setDob] = useState("");
   const [hour, setHour] = useState("");
@@ -240,33 +343,12 @@ export function GunMilanMatch({
             {t.scoreReport}
           </Text>
 
-          <View
-            style={{
-              width: 110,
-              height: 110,
-              borderRadius: 55,
-              borderWidth: 2,
-              borderColor: isGood ? "#7FE0A8" : C.gold,
-              backgroundColor: isGood
-                ? "rgba(127, 224, 168, 0.1)"
-                : "rgba(243, 197, 86, 0.1)",
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 30,
-                fontWeight: "800",
-                color: isGood ? "#7FE0A8" : C.gold,
-              }}
-            >
-              {result.totalScore}
-            </Text>
-            <Text style={{ color: C.secondary, fontSize: 12 }}>
-              {t.outOf} {result.maxScore} ({scorePct}%)
-            </Text>
-          </View>
+          <AnimatedScoreRing
+            targetPct={scorePct}
+            primaryText={String(result.totalScore)}
+            subText={`${t.outOf} ${result.maxScore} (${scorePct}%)`}
+            accentColor={isGood ? "#7FE0A8" : C.gold}
+          />
 
           <Text
             style={{
@@ -552,18 +634,281 @@ export function GunMilanMatch({
     });
   };
 
+  const quickComp = computeQuickSignSynastry(signA, signB);
+
   return (
-    <View
-      style={{
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: "rgba(243, 197, 86, 0.28)",
-        backgroundColor: "rgba(18, 16, 28, 0.8)",
-        padding: 18,
-        gap: 14,
-      }}
-    >
-      <View style={{ gap: 4 }}>
+    <View style={{ gap: 14 }}>
+      {/* Sub-mode Toggle: Deep 36-Pt Vedic Match vs Quick Sign Check */}
+      <View
+        style={{
+          flexDirection: "row",
+          backgroundColor: C.glass,
+          borderWidth: 1,
+          borderColor: C.border,
+          borderRadius: 14,
+          padding: 4,
+          gap: 4,
+        }}
+      >
+        {(
+          [
+            { id: "kundli" as const, label: pc.kundliModeBtn },
+            { id: "quick" as const, label: pc.quickSignBtn },
+          ] as const
+        ).map((m) => {
+          const active = matchMode === m.id;
+          return (
+            <Pressable
+              key={m.id}
+              onPress={() => setMatchMode(m.id)}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 10,
+                alignItems: "center",
+                backgroundColor: active ? C.gold : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  color: active ? C.onGold : C.secondary,
+                  fontSize: 12,
+                  fontWeight: active ? "700" : "600",
+                }}
+              >
+                {m.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {matchMode === "quick" ? (
+        <View style={{ gap: 14 }}>
+          {/* Two-Sign Tap Picker */}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPickingSlot("A")}
+              style={{
+                flex: 1,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: C.border,
+                backgroundColor: C.glass,
+                padding: 16,
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 28 }}>{quickComp.signA.glyph}</Text>
+              <Text
+                style={{
+                  color: C.text,
+                  fontSize: 15,
+                  fontFamily: "CormorantGaramond_700Bold",
+                }}
+              >
+                {quickComp.signA.name}
+              </Text>
+              <Text style={{ color: C.muted, fontSize: 10.5 }}>
+                {quickComp.signA.element} · {pc.tapToChange}
+              </Text>
+            </Pressable>
+
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: C.borderGold,
+                backgroundColor: C.glassGold,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Text style={{ color: C.gold, fontSize: 13, fontWeight: "700" }}>
+                &amp;
+              </Text>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPickingSlot("B")}
+              style={{
+                flex: 1,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: C.border,
+                backgroundColor: C.glass,
+                padding: 16,
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 28, color: C.lavender }}>
+                {quickComp.signB.glyph}
+              </Text>
+              <Text
+                style={{
+                  color: C.text,
+                  fontSize: 15,
+                  fontFamily: "CormorantGaramond_700Bold",
+                }}
+              >
+                {quickComp.signB.name}
+              </Text>
+              <Text style={{ color: C.muted, fontSize: 10.5 }}>
+                {quickComp.signB.element} · {pc.tapToChange}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Animated Score Ring Card */}
+          <View
+            style={{
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: C.borderGold,
+              backgroundColor: C.glassGold,
+              padding: 20,
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <AnimatedScoreRing
+              targetPct={quickComp.score}
+              primaryText={`${quickComp.score}%`}
+              subText={pc.matchPctLabel.toUpperCase()}
+              accentColor={C.gold}
+            />
+            <View
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: "rgba(167, 139, 250, 0.16)",
+                borderWidth: 1,
+                borderColor: "rgba(167, 139, 250, 0.34)",
+              }}
+            >
+              <Text style={{ color: C.lavender, fontSize: 11.5, fontWeight: "700" }}>
+                {quickComp.badge}
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: C.text,
+                fontSize: 13,
+                lineHeight: 19,
+                textAlign: "center",
+              }}
+            >
+              {quickComp.summary}
+            </Text>
+          </View>
+
+          {/* Synastry Breakdown Bars */}
+          <View
+            style={{
+              borderRadius: 20,
+              borderWidth: 1,
+              borderColor: C.border,
+              backgroundColor: C.glass,
+              padding: 16,
+              gap: 12,
+            }}
+          >
+            <Text
+              style={{
+                color: C.text,
+                fontSize: 15,
+                fontFamily: "CormorantGaramond_700Bold",
+              }}
+            >
+              {pc.breakdownTitle}
+            </Text>
+            {[
+              { label: pc.bars.emotional, val: quickComp.emotional, color: C.lavender },
+              { label: pc.bars.communication, val: quickComp.communication, color: "#38BDF8" },
+              { label: pc.bars.chemistry, val: quickComp.chemistry, color: "#F472B6" },
+              { label: pc.bars.longTerm, val: quickComp.longTerm, color: C.gold },
+            ].map((bar) => (
+              <View key={bar.label} style={{ gap: 5 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <Text style={{ color: C.secondary, fontSize: 12 }}>{bar.label}</Text>
+                  <Text style={{ color: C.gold, fontSize: 12, fontWeight: "700" }}>
+                    {bar.val}%
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    height: 7,
+                    borderRadius: 4,
+                    backgroundColor: "rgba(255, 255, 255, 0.1)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <View
+                    style={{
+                      height: "100%",
+                      width: `${bar.val}%`,
+                      borderRadius: 4,
+                      backgroundColor: bar.color,
+                    }}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <Button
+            label={sc.shareMatchBtn}
+            variant="glass"
+            onPress={() => {
+              void Share.share({
+                message: `✨ Astro Galaxa Cosmic Synastry\n${quickComp.signA.name} ♥ ${quickComp.signB.name}: ${quickComp.score}% (${quickComp.badge})\n${quickComp.summary}`,
+              }).catch(() => {});
+            }}
+          />
+
+          {onOpenStore && (
+            <Button
+              label={sc.loveUpsellBtn}
+              onPress={onOpenStore}
+            />
+          )}
+
+          <ZodiacPickerModal
+            visible={pickingSlot !== null}
+            selectedSign={pickingSlot === "A" ? signA : signB}
+            title={pc.pickSignTitle}
+            onSelect={(chosen) => {
+              if (pickingSlot === "A") setSignA(chosen);
+              else setSignB(chosen);
+            }}
+            onClose={() => setPickingSlot(null)}
+          />
+        </View>
+      ) : (
+        <View
+          style={{
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: C.borderGold,
+            backgroundColor: C.glass,
+            padding: 18,
+            gap: 14,
+          }}
+        >
+          <View style={{ gap: 4 }}>
         <Text
           style={{
             color: C.gold,
@@ -805,6 +1150,8 @@ export function GunMilanMatch({
           setUnlockOpen(false);
         }}
       />
+        </View>
+      )}
     </View>
   );
 }

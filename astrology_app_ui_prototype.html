@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASTRALIS — Celestial Astrology App</title>
+
+  <!-- Google Fonts: Playfair Display & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            midnight: '#0B0D17',
+            indigoDeep: '#131629',
+            starlight: '#F8FAFC',
+            gold: '#E6C27A',
+            lavender: '#A78BFA'
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at 20% 15%, #191d38 0%, #070912 65%, #04050a 100%);
+      color: #F8FAFC;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Hide Scrollbars Cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Glassmorphism Surfaces */
+    .glass-card {
+      background: rgba(19, 22, 41, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .glass-gold {
+      background: linear-gradient(145deg, rgba(230, 194, 122, 0.14), rgba(19, 22, 41, 0.78));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(230, 194, 122, 0.32);
+    }
+
+    /* Starfield Twinkle */
+    .star-dot {
+      position: absolute;
+      border-radius: 9999px;
+      background: #F8FAFC;
+      animation: twinkle var(--dur, 4s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.2; transform: scale(0.85); }
+      50% { opacity: 0.95; transform: scale(1.2); }
+    }
+
+    /* Screen Fade-In */
+    .screen-view {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 3D Tarot Card Flip */
+    .tarot-perspective {
+      perspective: 1000px;
+    }
+
+    .tarot-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .tarot-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .tarot-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .tarot-front {
+      transform: rotateY(180deg);
+    }
+
+    .tarot-art-reversed {
+      transform: rotate(180deg);
+    }
+
+    /* Shuffle Pulse */
+    .shuffling {
+      animation: shufflePulse 0.45s ease-in-out;
+    }
+
+    @keyframes shufflePulse {
+      0% { transform: scale(1); opacity: 1; }
+      45% { transform: scale(0.95); opacity: 0.65; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Progress Ring Smoothness */
+    .ring-progress {
+      transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Toast Notification */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Custom Dark Date & Time Inputs */
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85) sepia(0.3) saturate(2) hue-rotate(5deg);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:p-5">
+
+  <!-- Realistic Mobile App Frame -->
+  <div id="mobile-frame" class="relative w-full sm:max-w-[410px] h-[100dvh] sm:h-[850px] sm:max-h-[93vh] bg-midnight sm:rounded-[44px] sm:border-[6px] sm:border-[#1E223A] sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col">
+
+    <!-- Animated Starry Night Background -->
+    <div id="starfield" class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+      <div class="absolute -top-24 -left-20 w-72 h-72 rounded-full bg-lavender/10 blur-3xl"></div>
+      <div class="absolute top-1/3 -right-24 w-72 h-72 rounded-full bg-gold/10 blur-3xl"></div>
+      <div class="absolute bottom-10 left-1/4 w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl"></div>
+    </div>
+
+    <!-- Top Status Bar -->
+    <header class="relative z-20 px-6 pt-3 pb-2 flex items-center justify-between text-[11px] font-medium text-starlight/80 select-none shrink-0">
+      <span id="status-clock">9:41</span>
+      <div class="hidden sm:block w-20 h-4 bg-black/50 rounded-full border border-white/10"></div>
+      <div class="flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-starlight/80" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3C7.5 3 3.4 4.8.4 7.7L12 21 23.6 7.7C20.6 4.8 16.5 3 12 3z"/>
+        </svg>
+        <div class="w-5 h-2.5 rounded-[3px] border border-starlight/60 p-[1.5px] flex items-center">
+          <div class="w-3.5 h-full bg-gold rounded-[1px]"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content Area -->
+    <main id="app-content" class="relative z-10 flex-1 overflow-y-auto no-scrollbar px-5 pb-24 pt-1"></main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="absolute bottom-0 inset-x-0 z-30 px-4 pb-3 pt-2 bg-gradient-to-t from-midnight via-midnight/95 to-transparent">
+      <div class="glass-card rounded-3xl px-2 py-2 grid grid-cols-4 gap-1 shadow-2xl">
+        <button id="nav-home" onclick="switchTab('home')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke-linecap="round"/>
+          </svg>
+          <span class="text-[10px] font-medium">Today</span>
+        </button>
+
+        <button id="nav-natal" onclick="switchTab('natal')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3.5"/>
+            <path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21" stroke-linecap="round"/>
+          </svg>
+          <span class="text-[10px] font-medium">Birth Chart</span>
+        </button>
+
+        <button id="nav-synastry" onclick="switchTab('synastry')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="9.5" cy="12" r="5.5"/>
+            <circle cx="14.5" cy="12" r="5.5"/>
+          </svg>
+          <span class="text-[10px] font-medium">Synastry</span>
+        </button>
+
+        <button id="nav-tarot" onclick="switchTab('tarot')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl transition">
+          <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="5" y="3" width="14" height="18" rx="2.5"/>
+            <path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2L12 8z"/>
+          </svg>
+          <span class="text-[10px] font-medium">Tarot</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Bottom Sheet Modal (Zodiac Switcher & Compatibility Picker) -->
+    <div id="modal-overlay" class="hidden absolute inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-end justify-center">
+      <div class="w-full bg-[#111526] border-t border-white/15 rounded-t-[32px] p-5 pb-8 max-h-[75%] overflow-y-auto no-scrollbar shadow-2xl">
+        <div class="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="modal-title" class="font-serif text-base text-gold tracking-wider">Select Zodiac Sign</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-white/70 hover:text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <div id="modal-grid" class="grid grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- Birth Data Onboarding & Profile Editor Modal -->
+    <div id="onboarding-overlay" class="hidden absolute inset-0 z-50 bg-[#05060d]/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-h-[90%] overflow-y-auto no-scrollbar glass-card bg-[#0E1122]/95 border border-gold/30 rounded-[32px] p-5 shadow-2xl screen-view">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">ASTRALIS • NATAL SETUP</span>
+          <button id="onboarding-skip-btn" onclick="skipOnboarding()" class="text-[11px] text-white/55 hover:text-white transition px-2 py-1">
+            Skip for now
+          </button>
+        </div>
+        <h2 id="onboarding-heading" class="font-serif text-xl text-starlight font-semibold tracking-wide">Welcome to ASTRALIS</h2>
+        <p class="text-xs text-white/60 mt-1 mb-4 leading-relaxed">
+          Enter your birth details to calculate your Sun, Moon, and Rising signs and personalize your daily guidance.
+        </p>
+
+        <form id="onboarding-form" onsubmit="handleOnboardingSubmit(event)" class="space-y-3.5">
+          <div>
+            <label for="ob-name" class="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">Your Name</label>
+            <input id="ob-name" type="text" placeholder="Aria" maxlength="24"
+              class="w-full bg-white/[0.05] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-starlight placeholder-white/30 focus:outline-none focus:border-gold/60 transition" />
+          </div>
+
+          <div>
+            <label for="ob-date" class="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">Birth Date</label>
+            <input id="ob-date" type="date" required
+              class="w-full bg-white/[0.05] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-starlight focus:outline-none focus:border-gold/60 transition" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="ob-time" class="text-[11px] uppercase tracking-wider text-white/60">Birth Time</label>
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="ob-unknown-time" type="checkbox" onchange="toggleUnknownTime()"
+                  class="w-3.5 h-3.5 rounded accent-[#E6C27A] cursor-pointer" />
+                <span class="text-[11px] text-lavender">I don't know my birth time</span>
+              </label>
+            </div>
+            <input id="ob-time" type="time"
+              class="w-full bg-white/[0.05] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-starlight focus:outline-none focus:border-gold/60 transition disabled:opacity-40 disabled:cursor-not-allowed" />
+          </div>
+
+          <div>
+            <label for="ob-city" class="block text-[11px] uppercase tracking-wider text-white/60 mb-1.5">Birth City</label>
+            <input id="ob-city" type="text" placeholder="e.g., New York, USA" maxlength="40"
+              class="w-full bg-white/[0.05] border border-white/15 rounded-2xl px-3.5 py-2.5 text-sm text-starlight placeholder-white/30 focus:outline-none focus:border-gold/60 transition" />
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" onclick="selectQuickCity('Mumbai')" class="text-[10px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/75 hover:border-gold/40 hover:text-gold transition">Mumbai</button>
+              <button type="button" onclick="selectQuickCity('London')" class="text-[10px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/75 hover:border-gold/40 hover:text-gold transition">London</button>
+              <button type="button" onclick="selectQuickCity('New York')" class="text-[10px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/75 hover:border-gold/40 hover:text-gold transition">New York</button>
+              <button type="button" onclick="selectQuickCity('Tokyo')" class="text-[10px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/75 hover:border-gold/40 hover:text-gold transition">Tokyo</button>
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full mt-2 py-3 rounded-2xl bg-gradient-to-r from-gold to-[#f2d694] text-midnight font-serif font-semibold text-sm tracking-wider shadow-lg hover:brightness-105 active:scale-[0.98] transition">
+            Reveal My Chart
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Subtle Toast Notification -->
+    <div id="toast-container" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+      <div class="toast-anim glass-gold px-4 py-2 rounded-full text-xs font-medium text-gold shadow-xl whitespace-nowrap flex items-center gap-2">
+        <span>✦</span>
+        <span id="toast-text">Saved to Tarot Journal</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. ZODIAC DATA
+    // ==========================================
+    const ZODIAC_SIGNS = [
+      {
+        id: 'aries', name: 'Aries', glyph: '♈', dates: 'Mar 21 – Apr 19', element: 'Fire', ruler: 'Mars',
+        horoscope: 'A spark of bold clarity cuts through hesitation today. Trust your first instinct on a creative leap—momentum favors courageous initiative.',
+        luckyColor: 'Crimson Gold', luckyNumber: 9,
+        scores: { love: 84, career: 92, intuition: 76, vitality: 95 }
+      },
+      {
+        id: 'taurus', name: 'Taurus', glyph: '♉', dates: 'Apr 20 – May 20', element: 'Earth', ruler: 'Venus',
+        horoscope: 'Grounding rituals bring quiet abundance. Slow down to savor tactile comforts; a steady financial or creative plan matures gracefully.',
+        luckyColor: 'Emerald Mist', luckyNumber: 6,
+        scores: { love: 88, career: 82, intuition: 79, vitality: 86 }
+      },
+      {
+        id: 'gemini', name: 'Gemini', glyph: '♊', dates: 'May 21 – Jun 20', element: 'Air', ruler: 'Mercury',
+        horoscope: 'An unexpected conversation unlocks a fresh perspective. Write down fleeting ideas—one casual spark holds real staying power.',
+        luckyColor: 'Starlight Silver', luckyNumber: 5,
+        scores: { love: 81, career: 89, intuition: 85, vitality: 80 }
+      },
+      {
+        id: 'cancer', name: 'Cancer', glyph: '♋', dates: 'Jun 21 – Jul 22', element: 'Water', ruler: 'Moon',
+        horoscope: 'Your emotional radar is finely tuned today. Protect your peace, nurture close bonds, and let intuition guide a heartfelt decision.',
+        luckyColor: 'Pearl Moon', luckyNumber: 2,
+        scores: { love: 93, career: 75, intuition: 96, vitality: 78 }
+      },
+      {
+        id: 'leo', name: 'Leo', glyph: '♌', dates: 'Jul 23 – Aug 22', element: 'Fire', ruler: 'Sun',
+        horoscope: 'Warmth and magnetism surround your every step. Share your vision openly—generous leadership draws admiring allies.',
+        luckyColor: 'Solar Amber', luckyNumber: 1,
+        scores: { love: 91, career: 90, intuition: 74, vitality: 94 }
+      },
+      {
+        id: 'virgo', name: 'Virgo', glyph: '♍', dates: 'Aug 23 – Sep 22', element: 'Earth', ruler: 'Mercury',
+        horoscope: 'Refining one small detail creates a ripple of calm. Release perfectionism and appreciate how far your quiet craft has carried you.',
+        luckyColor: 'Sage Quartz', luckyNumber: 4,
+        scores: { love: 79, career: 94, intuition: 83, vitality: 84 }
+      },
+      {
+        id: 'libra', name: 'Libra', glyph: '♎', dates: 'Sep 23 – Oct 22', element: 'Air', ruler: 'Venus',
+        horoscope: 'Harmony flows when you honor your own needs alongside others. A graceful compromise opens the door to deeper mutual trust.',
+        luckyColor: 'Rose Lavender', luckyNumber: 7,
+        scores: { love: 92, career: 83, intuition: 82, vitality: 81 }
+      },
+      {
+        id: 'scorpio', name: 'Scorpio', glyph: '♏', dates: 'Oct 23 – Nov 21', element: 'Water', ruler: 'Pluto',
+        horoscope: 'Quiet depth is your superpower today. Look beneath surface noise—an insightful realization transforms how you approach a key goal.',
+        luckyColor: 'Obsidian Gold', luckyNumber: 8,
+        scores: { love: 90, career: 87, intuition: 97, vitality: 85 }
+      },
+      {
+        id: 'sagittarius', name: 'Sagittarius', glyph: '♐', dates: 'Nov 22 – Dec 21', element: 'Fire', ruler: 'Jupiter',
+        horoscope: 'Horizons widen as curiosity leads the way. Say yes to learning, travel plans, or a philosophical talk that reignites your optimism.',
+        luckyColor: 'Royal Indigo', luckyNumber: 3,
+        scores: { love: 85, career: 86, intuition: 84, vitality: 92 }
+      },
+      {
+        id: 'capricorn', name: 'Capricorn', glyph: '♑', dates: 'Dec 22 – Jan 19', element: 'Earth', ruler: 'Saturn',
+        horoscope: 'Patient structure pays off in tangible ways. Step back to admire the foundation you have built before mapping the next summit.',
+        luckyColor: 'Slate Bronze', luckyNumber: 10,
+        scores: { love: 78, career: 96, intuition: 80, vitality: 87 }
+      },
+      {
+        id: 'aquarius', name: 'Aquarius', glyph: '♒', dates: 'Jan 20 – Feb 18', element: 'Air', ruler: 'Uranus',
+        horoscope: 'Original thinking sets you apart. Collaborate with kindred spirits who celebrate your unconventional blueprint for the future.',
+        luckyColor: 'Electric Violet', luckyNumber: 11,
+        scores: { love: 82, career: 91, intuition: 92, vitality: 83 }
+      },
+      {
+        id: 'pisces', name: 'Pisces', glyph: '♓', dates: 'Feb 19 – Mar 20', element: 'Water', ruler: 'Neptune',
+        horoscope: 'Dreamy inspiration shimmers close to the surface. Channel your empathy into art, music, or a gentle conversation that heals.',
+        luckyColor: 'Celestial Aqua', luckyNumber: 12,
+        scores: { love: 94, career: 78, intuition: 98, vitality: 79 }
+      }
+    ];
+
+    // ==========================================
+    // 2. NATAL CHART PLANETS & ASPECTS
+    // ==========================================
+    const NATAL_PLANETS = [
+      {
+        id: 'sun', name: 'Sun', glyph: '☉', sign: 'Scorpio', house: '4th House', degree: '14°',
+        angle: 224, color: '#E6C27A',
+        insight: 'Your core vitality shines through emotional depth, loyalty, and transformative inner strength.'
+      },
+      {
+        id: 'moon', name: 'Moon', glyph: '☽', sign: 'Pisces', house: '8th House', degree: '21°',
+        angle: 351, color: '#A78BFA',
+        insight: 'Deeply empathetic and intuitive, you process feelings through imagination, dreams, and quiet reflection.'
+      },
+      {
+        id: 'mercury', name: 'Mercury', glyph: '☿', sign: 'Libra', house: '3rd House', degree: '28°',
+        angle: 208, color: '#38BDF8',
+        insight: 'You communicate with grace, diplomacy, and an eye for balanced, persuasive storytelling.'
+      },
+      {
+        id: 'venus', name: 'Venus', glyph: '♀', sign: 'Libra', house: '3rd House', degree: '11°',
+        angle: 191, color: '#F472B6',
+        insight: 'In its home sign, Venus blesses you with magnetic charm, artistic taste, and devotion to harmony.'
+      },
+      {
+        id: 'mars', name: 'Mars', glyph: '♂', sign: 'Leo', house: '1st House', degree: '19°',
+        angle: 139, color: '#FB7185',
+        insight: 'Bold, expressive drive—you pursue passions with warmth, pride, and unmistakable creative flair.'
+      },
+      {
+        id: 'jupiter', name: 'Jupiter', glyph: '♃', sign: 'Taurus', house: '10th House', degree: '16°',
+        angle: 46, color: '#FBBF24',
+        insight: 'Steady expansion in career and public life; fortune rewards your patience and craftsmanship.'
+      },
+      {
+        id: 'saturn', name: 'Saturn', glyph: '♄', sign: 'Aquarius', house: '7th House', degree: '08°',
+        angle: 308, color: '#94A3B8',
+        insight: 'You seek committed partnerships built on mutual respect, intellectual freedom, and enduring loyalty.'
+      },
+      {
+        id: 'ascendant', name: 'Ascendant', glyph: '↑', sign: 'Leo', house: '1st House', degree: '04°',
+        angle: 124, color: '#E6C27A',
+        insight: 'Your cosmic doorway to the world—radiating warmth, creative confidence, and unmistakable presence.'
+      }
+    ];
+
+    const NATAL_ASPECTS = [
+      { from: 'sun', to: 'moon', type: 'Trine', category: 'harmonious', orb: '2°', color: '#38BDF8', meaning: 'Effortless flow between your conscious will and emotional intuition.' },
+      { from: 'venus', to: 'saturn', type: 'Trine', category: 'harmonious', orb: '3°', color: '#38BDF8', meaning: 'Devoted, lasting affection with timeless aesthetic taste.' },
+      { from: 'mars', to: 'jupiter', type: 'Square', category: 'challenging', orb: '4°', color: '#F87171', meaning: 'High ambition—channel your bold energy with steady pacing.' },
+      { from: 'sun', to: 'jupiter', type: 'Opposition', category: 'challenging', orb: '3°', color: '#E6C27A', meaning: 'Balancing private depth with expansive public recognition.' },
+      { from: 'mercury', to: 'venus', type: 'Sextile', category: 'harmonious', orb: '1°', color: '#A78BFA', meaning: 'Diplomatic speech and natural poetic eloquence.' }
+    ];
+
+    // ==========================================
+    // 3. TAROT DECK (10 MAJOR ARCANA WITH SVGS)
+    // ==========================================
+    const TAROT_DECK = [
+      {
+        id: 'star', title: 'The Star', numeral: 'XVII',
+        meaning: 'Hope, Renewal & Serenity',
+        guidance: 'A quiet celestial blessing is unfolding. Trust that you are being guided toward clarity and emotional renewal.',
+        reversedMeaning: 'Self-Doubt & Restoring Faith',
+        reversedGuidance: 'Pause and reconnect with your inner spark. Fatigue may be clouding your optimism—gentle rest restores perspective.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0D1124"/><circle cx="60" cy="60" r="44" fill="#E6C27A" opacity="0.12"/><path d="M60 22 L65 50 L92 55 L65 60 L60 88 L55 60 L28 55 L55 50 Z" fill="#E6C27A"/><circle cx="30" cy="30" r="2.2" fill="#A78BFA"/><circle cx="92" cy="34" r="1.8" fill="#E6C27A"/><circle cx="24" cy="78" r="1.5" fill="#F8FAFC"/><circle cx="96" cy="82" r="2" fill="#A78BFA"/><path d="M18 118 Q40 108 60 118 T102 118" fill="none" stroke="#A78BFA" stroke-width="1.5" opacity="0.7"/><path d="M26 128 Q45 120 60 128 T94 128" fill="none" stroke="#E6C27A" stroke-width="1.2" opacity="0.5"/></svg>'
+      },
+      {
+        id: 'moon', title: 'The Moon', numeral: 'XVIII',
+        meaning: 'Intuition, Dreams & Mystery',
+        guidance: 'Not everything is meant to be solved by logic today. Listen to subtle feelings and let the mist part naturally.',
+        reversedMeaning: 'Lifting Illusions & Clarity',
+        reversedGuidance: 'Hidden truths are surfacing. Release lingering anxieties and trust the clear facts emerging before you.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0C1022"/><circle cx="60" cy="54" r="28" fill="#A78BFA" opacity="0.14"/><path d="M68 30 A24 24 0 1 0 68 78 A18 18 0 1 1 68 30 Z" fill="#E6C27A"/><path d="M22 130 L34 86 L46 130 Z" fill="none" stroke="#A78BFA" stroke-width="1.4" opacity="0.65"/><path d="M74 130 L86 86 L98 130 Z" fill="none" stroke="#A78BFA" stroke-width="1.4" opacity="0.65"/><path d="M46 130 Q60 105 74 130" fill="none" stroke="#E6C27A" stroke-width="1.4"/><circle cx="60" cy="100" r="2" fill="#E6C27A"/></svg>'
+      },
+      {
+        id: 'sun', title: 'The Sun', numeral: 'XIX',
+        meaning: 'Vitality, Joy & Success',
+        guidance: 'Radiant warmth illuminates your path. Step forward with confidence—your efforts are ready to shine.',
+        reversedMeaning: 'Temporary Cloud & Inner Warmth',
+        reversedGuidance: 'Success is still yours, though it may arrive more quietly than expected. Celebrate small wins today.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#131122"/><circle cx="60" cy="68" r="20" fill="#E6C27A"/><circle cx="60" cy="68" r="28" fill="none" stroke="#E6C27A" stroke-width="1" stroke-dasharray="3 4"/><g stroke="#E6C27A" stroke-width="1.8" stroke-linecap="round"><line x1="60" y1="24" x2="60" y2="36"/><line x1="60" y1="100" x2="60" y2="112"/><line x1="16" y1="68" x2="28" y2="68"/><line x1="92" y1="68" x2="104" y2="68"/><line x1="29" y1="37" x2="37" y2="45"/><line x1="83" y1="91" x2="91" y2="99"/><line x1="91" y1="37" x2="83" y2="45"/><line x1="37" y1="91" x2="29" y2="99"/></g><path d="M24 132 Q60 116 96 132" fill="none" stroke="#A78BFA" stroke-width="1.3" opacity="0.6"/></svg>'
+      },
+      {
+        id: 'empress', title: 'The Empress', numeral: 'III',
+        meaning: 'Abundance, Beauty & Creation',
+        guidance: 'Nurture your creative seeds with patience and pleasure. Prosperity grows naturally where you invest love.',
+        reversedMeaning: 'Creative Block & Self-Care',
+        reversedGuidance: 'You have been pouring into others—turn that nurturing energy inward to replenish your creative well.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#110F24"/><circle cx="60" cy="56" r="18" fill="none" stroke="#E6C27A" stroke-width="2"/><line x1="60" y1="74" x2="60" y2="106" stroke="#E6C27A" stroke-width="2"/><line x1="46" y1="90" x2="74" y2="90" stroke="#E6C27A" stroke-width="2"/><path d="M32 34 L44 26 L60 36 L76 26 L88 34" fill="none" stroke="#A78BFA" stroke-width="1.5"/><circle cx="60" cy="24" r="2.5" fill="#E6C27A"/><path d="M28 124 Q60 108 92 124" fill="none" stroke="#E6C27A" stroke-width="1.2" opacity="0.5"/></svg>'
+      },
+      {
+        id: 'wheel', title: 'Wheel of Fortune', numeral: 'X',
+        meaning: 'Destiny, Cycles & Turning Points',
+        guidance: 'The cosmic wheel turns in your favor. Embrace change gracefully—a fortunate alignment is arriving.',
+        reversedMeaning: 'Resisting Change & Patience',
+        reversedGuidance: 'A delay is protecting you from rushing. Focus on what you can control while the cycle resets.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0B1020"/><circle cx="60" cy="72" r="36" fill="none" stroke="#E6C27A" stroke-width="1.8"/><circle cx="60" cy="72" r="24" fill="none" stroke="#A78BFA" stroke-width="1.2" stroke-dasharray="4 3"/><circle cx="60" cy="72" r="7" fill="#E6C27A"/><g stroke="#E6C27A" stroke-width="1.2" opacity="0.8"><line x1="60" y1="36" x2="60" y2="108"/><line x1="24" y1="72" x2="96" y2="72"/><line x1="35" y1="47" x2="85" y2="97"/><line x1="85" y1="47" x2="35" y2="97"/></g></svg>'
+      },
+      {
+        id: 'lovers', title: 'The Lovers', numeral: 'VI',
+        meaning: 'Alignment, Union & Heartfelt Choice',
+        guidance: 'Choose what resonates with your deepest values. Authentic connection flourishes when you show up whole.',
+        reversedMeaning: 'Inner Realignment & Boundaries',
+        reversedGuidance: 'Re-examine a commitment or choice to ensure it truly honors your heart rather than outside expectations.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#140F22"/><circle cx="46" cy="76" r="22" fill="none" stroke="#E6C27A" stroke-width="1.8"/><circle cx="74" cy="76" r="22" fill="none" stroke="#A78BFA" stroke-width="1.8"/><path d="M60 28 L64 42 L78 46 L64 50 L60 64 L56 50 L42 46 L56 42 Z" fill="#E6C27A" opacity="0.9"/><circle cx="60" cy="76" r="3.5" fill="#F8FAFC"/><path d="M30 124 Q60 112 90 124" fill="none" stroke="#A78BFA" stroke-width="1.2" opacity="0.6"/></svg>'
+      },
+      {
+        id: 'magician', title: 'The Magician', numeral: 'I',
+        meaning: 'Manifestation, Skill & Willpower',
+        guidance: 'Every tool you need is already in your hands. Channel focused intention into tangible action today.',
+        reversedMeaning: 'Scattered Focus & Untapped Potential',
+        reversedGuidance: 'Avoid spreading your energy too thin. Pick one meaningful intention and give it your undivided craft.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0D1024"/><path d="M40 36 C40 28 54 28 60 36 C66 44 80 44 80 36 C80 28 66 28 60 36 C54 44 40 44 40 36 Z" fill="none" stroke="#E6C27A" stroke-width="1.8"/><line x1="60" y1="54" x2="60" y2="116" stroke="#E6C27A" stroke-width="2"/><polygon points="60,48 65,58 55,58" fill="#E6C27A"/><circle cx="34" cy="84" r="5" fill="none" stroke="#A78BFA" stroke-width="1.4"/><polygon points="86,78 92,89 80,89" fill="none" stroke="#A78BFA" stroke-width="1.4"/><path d="M26 128 H94" stroke="#E6C27A" stroke-width="1.2" opacity="0.5"/></svg>'
+      },
+      {
+        id: 'priestess', title: 'High Priestess', numeral: 'II',
+        meaning: 'Sacred Wisdom & Inner Knowing',
+        guidance: 'Stillness speaks louder than noise. Trust the quiet certainty rising from your subconscious.',
+        reversedMeaning: 'Ignored Intuition & Secrets',
+        reversedGuidance: 'You may be over-rationalizing a gut feeling. Step back from outside opinions and listen within.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0B0E20"/><rect x="22" y="34" width="12" height="92" rx="3" fill="none" stroke="#A78BFA" stroke-width="1.4" opacity="0.7"/><rect x="86" y="34" width="12" height="92" rx="3" fill="none" stroke="#E6C27A" stroke-width="1.4" opacity="0.7"/><circle cx="60" cy="64" r="14" fill="none" stroke="#E6C27A" stroke-width="1.8"/><path d="M40 64 A12 12 0 0 1 46 54" fill="none" stroke="#E6C27A" stroke-width="1.4"/><path d="M80 64 A12 12 0 0 0 74 54" fill="none" stroke="#E6C27A" stroke-width="1.4"/><path d="M48 112 Q60 100 72 112" fill="none" stroke="#A78BFA" stroke-width="1.5"/></svg>'
+      },
+      {
+        id: 'hermit', title: 'The Hermit', numeral: 'IX',
+        meaning: 'Solitude, Reflection & Lantern Light',
+        guidance: 'A brief retreat brings profound clarity. You only need enough light to see the very next step.',
+        reversedMeaning: 'Emerging from Isolation',
+        reversedGuidance: 'Solitude has served its purpose—now is the time to share your hard-won wisdom with trusted allies.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0A0D1C"/><polygon points="60,26 88,124 32,124" fill="none" stroke="#A78BFA" stroke-width="1.2" opacity="0.45"/><polygon points="60,46 72,62 60,78 48,62" fill="none" stroke="#E6C27A" stroke-width="1.6"/><circle cx="60" cy="62" r="4.5" fill="#E6C27A"/><circle cx="60" cy="62" r="18" fill="#E6C27A" opacity="0.12"/><line x1="60" y1="26" x2="60" y2="46" stroke="#E6C27A" stroke-width="1.2"/></svg>'
+      },
+      {
+        id: 'world', title: 'The World', numeral: 'XXI',
+        meaning: 'Completion, Wholeness & Triumph',
+        guidance: 'A major chapter reaches harmonious fulfillment. Honor how far you have journeyed before beginning anew.',
+        reversedMeaning: 'Final Loose Ends',
+        reversedGuidance: 'You are inches from the finish line. Tie up one small lingering detail to unlock your next expansion.',
+        svg: '<svg viewBox="0 0 120 160" class="w-full h-full"><rect width="120" height="160" fill="#0E1024"/><ellipse cx="60" cy="78" rx="30" ry="44" fill="none" stroke="#E6C27A" stroke-width="1.8"/><ellipse cx="60" cy="78" rx="22" ry="36" fill="none" stroke="#A78BFA" stroke-width="1" stroke-dasharray="3 3"/><circle cx="60" cy="78" r="10" fill="#E6C27A" opacity="0.85"/><circle cx="24" cy="30" r="2.2" fill="#A78BFA"/><circle cx="96" cy="30" r="2.2" fill="#A78BFA"/><circle cx="24" cy="126" r="2.2" fill="#E6C27A"/><circle cx="96" cy="126" r="2.2" fill="#E6C27A"/></svg>'
+      }
+    ];
+
+    // ==========================================
+    // 4. APPLICATION STATE & PERSISTENCE
+    // ==========================================
+    const STORAGE_KEYS = {
+      profile: 'astralis_user_profile_v2',
+      journal: 'astralis_tarot_journal_v2'
+    };
+
+    const SAMPLE_JOURNAL_ENTRIES = [
+      {
+        id: 'sample-1',
+        timestamp: 'Dec 2, 2026 • 8:15 PM',
+        mood: 'Reflective',
+        note: 'The Star in Present felt spot-on after a busy week. Decided to slow down and journal before bed.',
+        cards: [
+          { position: 'Past', id: 'hermit', title: 'The Hermit', numeral: 'IX', reversed: false, meaning: 'Solitude, Reflection & Lantern Light', guidance: 'A brief retreat brings profound clarity. You only need enough light to see the very next step.' },
+          { position: 'Present', id: 'star', title: 'The Star', numeral: 'XVII', reversed: false, meaning: 'Hope, Renewal & Serenity', guidance: 'A quiet celestial blessing is unfolding. Trust that you are being guided toward clarity and emotional renewal.' },
+          { position: 'Future', id: 'sun', title: 'The Sun', numeral: 'XIX', reversed: false, meaning: 'Vitality, Joy & Success', guidance: 'Radiant warmth illuminates your path. Step forward with confidence—your efforts are ready to shine.' }
+        ]
+      },
+      {
+        id: 'sample-2',
+        timestamp: 'Nov 28, 2026 • 9:05 AM',
+        mood: 'Curious',
+        note: 'Pulled Wheel of Fortune reversed before a big meeting—reminded me not to rush the timeline.',
+        cards: [
+          { position: 'Past', id: 'magician', title: 'The Magician', numeral: 'I', reversed: false, meaning: 'Manifestation, Skill & Willpower', guidance: 'Every tool you need is already in your hands. Channel focused intention into tangible action today.' },
+          { position: 'Present', id: 'wheel', title: 'Wheel of Fortune', numeral: 'X', reversed: true, meaning: 'Resisting Change & Patience', guidance: 'A delay is protecting you from rushing. Focus on what you can control while the cycle resets.' },
+          { position: 'Future', id: 'empress', title: 'The Empress', numeral: 'III', reversed: false, meaning: 'Abundance, Beauty & Creation', guidance: 'Nurture your creative seeds with patience and pleasure. Prosperity grows naturally where you invest love.' }
+        ]
+      }
+    ];
+
+    const state = {
+      activeTab: 'home',
+      activeSignId: 'scorpio',
+      natalSubTab: 'wheel',
+      aspectFilter: 'all',
+      selectedPlanetId: 'venus',
+      synastrySignA: 'scorpio',
+      synastrySignB: 'pisces',
+      modalContext: null,
+      tarotSubTab: 'spread',
+      includeReversed: false,
+      tarotSpread: [],
+      tarotFlipped: [false, false, false],
+      selectedMood: 'Reflective',
+      tarotJournal: [],
+      expandedJournalId: null,
+      userProfile: {
+        name: 'Aria',
+        birthDate: '1996-11-06',
+        birthTime: '23:42',
+        unknownTime: false,
+        birthCity: 'New York',
+        sunSignId: 'scorpio',
+        moonSignName: 'Pisces',
+        risingSignName: 'Leo',
+        onboarded: false
+      }
+    };
+
+    // ==========================================
+    // 5. HELPERS & INITIALIZATION
+    // ==========================================
+    function getSign(id) {
+      return ZODIAC_SIGNS.find(s => s.id === id) || ZODIAC_SIGNS[7];
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function generateStarfield() {
+      const sf = document.getElementById('starfield');
+      if (!sf) return;
+      for (let i = 0; i < 42; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'star-dot';
+        const size = (Math.random() * 2 + 1).toFixed(1);
+        dot.style.width = size + 'px';
+        dot.style.height = size + 'px';
+        dot.style.left = (Math.random() * 100).toFixed(1) + '%';
+        dot.style.top = (Math.random() * 100).toFixed(1) + '%';
+        dot.style.setProperty('--dur', (Math.random() * 3.5 + 2.5).toFixed(1) + 's');
+        dot.style.setProperty('--delay', (Math.random() * 4).toFixed(1) + 's');
+        sf.appendChild(dot);
+      }
+    }
+
+    function updateClock() {
+      const el = document.getElementById('status-clock');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: false });
+    }
+
+    function getGreetingPrefix() {
+      const hr = new Date().getHours();
+      if (hr < 12) return 'Good Morning';
+      if (hr < 18) return 'Good Afternoon';
+      return 'Good Evening';
+    }
+
+    function computeSunSignId(month, day) {
+      if ((month === 3 && day >= 21) || (month === 4 && day <= 19)) return 'aries';
+      if ((month === 4 && day >= 20) || (month === 5 && day <= 20)) return 'taurus';
+      if ((month === 5 && day >= 21) || (month === 6 && day <= 20)) return 'gemini';
+      if ((month === 6 && day >= 21) || (month === 7 && day <= 22)) return 'cancer';
+      if ((month === 7 && day >= 23) || (month === 8 && day <= 22)) return 'leo';
+      if ((month === 8 && day >= 23) || (month === 9 && day <= 22)) return 'virgo';
+      if ((month === 9 && day >= 23) || (month === 10 && day <= 22)) return 'libra';
+      if ((month === 10 && day >= 23) || (month === 11 && day <= 21)) return 'scorpio';
+      if ((month === 11 && day >= 22) || (month === 12 && day <= 21)) return 'sagittarius';
+      if ((month === 12 && day >= 22) || (month === 1 && day <= 19)) return 'capricorn';
+      if ((month === 1 && day >= 20) || (month === 2 && day <= 18)) return 'aquarius';
+      return 'pisces';
+    }
+
+    function syncNatalProfileSigns() {
+      const sunSign = getSign(state.userProfile.sunSignId);
+      const sunPlanet = NATAL_PLANETS.find(p => p.id === 'sun');
+      const moonPlanet = NATAL_PLANETS.find(p => p.id === 'moon');
+      const ascPlanet = NATAL_PLANETS.find(p => p.id === 'ascendant');
+      if (sunPlanet) sunPlanet.sign = sunSign.name;
+      if (moonPlanet) moonPlanet.sign = state.userProfile.moonSignName;
+      if (ascPlanet) ascPlanet.sign = state.userProfile.unknownTime ? 'Solar Chart' : state.userProfile.risingSignName;
+    }
+
+    function formatDisplayDate(isoDate) {
+      if (!isoDate) return 'Nov 6, 1996';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatDisplayTime(timeStr) {
+      if (!timeStr) return '12:00 PM';
+      const [h, m] = timeStr.split(':').map(Number);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hr12 = h % 12 || 12;
+      return hr12 + ':' + String(m).padStart(2, '0') + ' ' + ampm;
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const textEl = document.getElementById('toast-text');
+      if (!container || !textEl) return;
+      textEl.textContent = msg;
+      container.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        container.classList.add('hidden');
+      }, 2400);
+    }
+
+    function loadPersistedState() {
+      try {
+        const savedProfile = localStorage.getItem(STORAGE_KEYS.profile);
+        if (savedProfile) {
+          const parsed = JSON.parse(savedProfile);
+          state.userProfile = { ...state.userProfile, ...parsed };
+          state.activeSignId = state.userProfile.sunSignId || 'scorpio';
+          state.synastrySignA = state.userProfile.sunSignId || 'scorpio';
+          syncNatalProfileSigns();
+        }
+      } catch (e) {}
+
+      try {
+        const savedJournal = localStorage.getItem(STORAGE_KEYS.journal);
+        if (savedJournal) {
+          state.tarotJournal = JSON.parse(savedJournal);
+        } else {
+          state.tarotJournal = [...SAMPLE_JOURNAL_ENTRIES];
+          localStorage.setItem(STORAGE_KEYS.journal, JSON.stringify(state.tarotJournal));
+        }
+      } catch (e) {
+        state.tarotJournal = [...SAMPLE_JOURNAL_ENTRIES];
+      }
+    }
+
+    // ==========================================
+    // 6. ONBOARDING & ZODIAC MODAL CONTROLLERS
+    // ==========================================
+    function openOnboardingModal(isFirstTime) {
+      const overlay = document.getElementById('onboarding-overlay');
+      const heading = document.getElementById('onboarding-heading');
+      const skipBtn = document.getElementById('onboarding-skip-btn');
+
+      heading.textContent = isFirstTime ? 'Welcome to ASTRALIS' : 'Edit Birth Profile';
+      skipBtn.textContent = isFirstTime ? 'Skip for now' : 'Cancel';
+
+      document.getElementById('ob-name').value = state.userProfile.name || '';
+      document.getElementById('ob-date').value = state.userProfile.birthDate || '1996-11-06';
+      document.getElementById('ob-time').value = state.userProfile.birthTime || '23:42';
+      document.getElementById('ob-unknown-time').checked = !!state.userProfile.unknownTime;
+      document.getElementById('ob-city').value = state.userProfile.birthCity || '';
+      toggleUnknownTime();
+
+      overlay.classList.remove('hidden');
+    }
+
+    function closeOnboardingModal() {
+      document.getElementById('onboarding-overlay').classList.add('hidden');
+    }
+
+    function skipOnboarding() {
+      if (!state.userProfile.onboarded) {
+        state.userProfile.onboarded = true;
+        try { localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(state.userProfile)); } catch (e) {}
+      }
+      closeOnboardingModal();
+    }
+
+    function toggleUnknownTime() {
+      const isUnknown = document.getElementById('ob-unknown-time').checked;
+      document.getElementById('ob-time').disabled = isUnknown;
+    }
+
+    function selectQuickCity(city) {
+      document.getElementById('ob-city').value = city;
+    }
+
+    function handleOnboardingSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('ob-name').value.trim() || 'Aria';
+      const birthDate = document.getElementById('ob-date').value || '1996-11-06';
+      const unknownTime = document.getElementById('ob-unknown-time').checked;
+      const birthTime = document.getElementById('ob-time').value || '12:00';
+      const birthCity = document.getElementById('ob-city').value.trim() || 'New York';
+
+      const [year, month, day] = birthDate.split('-').map(Number);
+      const sunSignId = computeSunSignId(month, day);
+      const moonIdx = (year + month * 3 + day * 5) % 12;
+      const [hr, min] = birthTime.split(':').map(Number);
+      const risingIdx = (ZODIAC_SIGNS.findIndex(z => z.id === sunSignId) + Math.floor((hr * 60 + min) / 120)) % 12;
+
+      state.userProfile = {
+        name,
+        birthDate,
+        birthTime,
+        unknownTime,
+        birthCity,
+        sunSignId,
+        moonSignName: ZODIAC_SIGNS[moonIdx].name,
+        risingSignName: unknownTime ? 'Unknown (Solar Chart)' : ZODIAC_SIGNS[risingIdx].name,
+        onboarded: true
+      };
+
+      state.activeSignId = sunSignId;
+      state.synastrySignA = sunSignId;
+      syncNatalProfileSigns();
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(state.userProfile));
+      } catch (err) {}
+
+      closeOnboardingModal();
+      switchTab(state.activeTab);
+      showToast('Chart updated for ' + name);
+    }
+
+    function openModal(context) {
+      state.modalContext = context;
+      const overlay = document.getElementById('modal-overlay');
+      const title = document.getElementById('modal-title');
+      const grid = document.getElementById('modal-grid');
+
+      title.textContent = context === 'home' ? 'Switch Zodiac Sign' : 'Select Partner Sign';
+
+      const activeId = context === 'home'
+        ? state.activeSignId
+        : (context === 'synA' ? state.synastrySignA : state.synastrySignB);
+
+      grid.innerHTML = ZODIAC_SIGNS.map(z => {
+        const isSelected = z.id === activeId;
+        return `
+          <button onclick="selectModalSign('${z.id}')" class="p-3 rounded-2xl flex flex-col items-center gap-1 transition ${isSelected ? 'glass-gold text-gold' : 'bg-white/[0.04] border border-white/10 text-starlight/80 hover:border-gold/30'}">
+            <span class="text-xl leading-none">${z.glyph}</span>
+            <span class="text-xs font-medium">${z.name}</span>
+            <span class="text-[9px] text-white/45">${z.element}</span>
+          </button>
+        `;
+      }).join('');
+
+      overlay.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    function selectModalSign(signId) {
+      if (state.modalContext === 'home') {
+        state.activeSignId = signId;
+        renderHome();
+      } else if (state.modalContext === 'synA') {
+        state.synastrySignA = signId;
+        renderSynastry();
+      } else if (state.modalContext === 'synB') {
+        state.synastrySignB = signId;
+        renderSynastry();
+      }
+      closeModal();
+    }
+
+    // ==========================================
+    // 7. NAVIGATION CONTROLLER
+    // ==========================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const tabs = ['home', 'natal', 'synastry', 'tarot'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('nav-' + t);
+        if (!btn) return;
+        if (t === tab) {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl bg-gold/15 text-gold transition';
+        } else {
+          btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-white/50 hover:text-white/80 transition';
+        }
+      });
+
+      const content = document.getElementById('app-content');
+      if (content) content.scrollTop = 0;
+
+      if (tab === 'home') renderHome();
+      else if (tab === 'natal') renderNatal();
+      else if (tab === 'synastry') renderSynastry();
+      else if (tab === 'tarot') renderTarot(false);
+    }
+
+    // ==========================================
+    // 8. SCREEN 1: TODAY (HOME)
+    // ==========================================
+    function renderHome() {
+      const sign = getSign(state.activeSignId);
+      const userSun = getSign(state.userProfile.sunSignId);
+      const container = document.getElementById('app-content');
+      const todayStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const initial = (state.userProfile.name || 'A').charAt(0).toUpperCase();
+
+      const meters = [
+        { label: 'Love', val: sign.scores.love, color: 'from-pink-400 to-rose-300' },
+        { label: 'Career', val: sign.scores.career, color: 'from-gold to-amber-200' },
+        { label: 'Intuition', val: sign.scores.intuition, color: 'from-lavender to-indigo-300' },
+        { label: 'Vitality', val: sign.scores.vitality, color: 'from-emerald-400 to-teal-300' }
+      ];
+
+      container.innerHTML = `
+        <div class="screen-view space-y-5">
+          <!-- Header -->
+          <div class="flex items-start justify-between pt-1 gap-2">
+            <div class="min-w-0">
+              <p class="text-[11px] uppercase tracking-[0.2em] text-gold/80 font-medium">ASTRALIS • ${todayStr}</p>
+              <h1 class="font-serif text-xl sm:text-2xl font-semibold text-starlight mt-0.5 tracking-wide truncate">${getGreetingPrefix()}, ${escapeHtml(state.userProfile.name)}</h1>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="openModal('home')" class="glass-gold px-2.5 py-1.5 rounded-full flex items-center gap-1 text-xs font-medium text-gold hover:bg-gold/20 transition active:scale-95">
+                <span class="text-sm leading-none">${sign.glyph}</span>
+                <span>${sign.name}</span>
+                <svg class="w-3 h-3 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button onclick="openOnboardingModal(false)" class="w-8 h-8 rounded-full glass-card border-gold/30 flex items-center justify-center text-xs font-serif font-semibold text-gold hover:bg-gold/15 transition active:scale-95" title="Edit Birth Profile">
+                ${escapeHtml(initial)}
+              </button>
+            </div>
+          </div>
+
+          <!-- Big Three Badges -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <span class="glass-card px-3 py-1.5 rounded-full text-[11px] text-starlight/90 flex items-center gap-1.5 shrink-0">
+              <span class="text-gold">☉</span> Sun in ${userSun.name}
+            </span>
+            <span class="glass-card px-3 py-1.5 rounded-full text-[11px] text-starlight/90 flex items-center gap-1.5 shrink-0">
+              <span class="text-lavender">☽</span> Moon in ${state.userProfile.moonSignName}
+            </span>
+            <span class="glass-card px-3 py-1.5 rounded-full text-[11px] text-starlight/90 flex items-center gap-1.5 shrink-0">
+              <span class="text-gold">↑</span> Rising: ${state.userProfile.unknownTime ? 'Unknown (Solar Chart)' : state.userProfile.risingSignName}
+            </span>
+          </div>
+
+          <!-- Daily Horoscope Hero Card -->
+          <div class="glass-gold rounded-3xl p-5 relative overflow-hidden">
+            <div class="absolute -right-4 -top-4 text-7xl text-gold/10 font-serif select-none pointer-events-none">${sign.glyph}</div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] uppercase tracking-[0.2em] text-gold font-semibold">Daily Horoscope • ${sign.element}</span>
+              <span class="text-[10px] text-white/55">${sign.dates}</span>
+            </div>
+            <h2 class="font-serif text-lg text-starlight font-semibold mb-2">${sign.name} Celestial Outlook</h2>
+            <p class="text-xs text-starlight/85 leading-relaxed">${sign.horoscope}</p>
+            <div class="flex items-center gap-4 mt-4 pt-3 border-t border-white/10 text-[11px]">
+              <span class="text-white/60">Lucky Color: <strong class="text-gold font-medium">${sign.luckyColor}</strong></span>
+              <span class="text-white/60">Number: <strong class="text-lavender font-medium">${sign.luckyNumber}</strong></span>
+            </div>
+          </div>
+
+          <!-- 4 Animated Energy Meters -->
+          <div class="glass-card rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-sm text-starlight tracking-wide">Cosmic Energy Meters</h3>
+              <span class="text-[10px] text-white/45">Ruler: ${sign.ruler}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              ${meters.map(m => `
+                <div class="bg-white/[0.03] rounded-2xl p-3 border border-white/5">
+                  <div class="flex items-center justify-between text-[11px] mb-1.5">
+                    <span class="text-white/70">${m.label}</span>
+                    <span class="text-starlight font-semibold">${m.val}%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r ${m.color} transition-all duration-700" style="width: ${m.val}%"></div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Waning Crescent Moon Phase & Daily Transits -->
+          <div class="glass-card rounded-3xl p-4 flex items-center gap-4">
+            <div class="w-16 h-16 shrink-0 flex items-center justify-center rounded-2xl bg-midnight/70 border border-lavender/25">
+              <svg viewBox="0 0 64 64" class="w-12 h-12">
+                <circle cx="32" cy="32" r="22" fill="#181C36" stroke="#A78BFA" stroke-width="1" stroke-opacity="0.35"/>
+                <path d="M36 11 A21 21 0 1 0 36 53 A15 21 0 1 1 36 11 Z" fill="#E6C27A"/>
+                <circle cx="18" cy="18" r="1.2" fill="#F8FAFC" opacity="0.7"/>
+                <circle cx="48" cy="44" r="1" fill="#A78BFA" opacity="0.8"/>
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <span class="text-[10px] uppercase tracking-[0.18em] text-lavender font-semibold">Lunar Phase • 22%</span>
+              <h3 class="font-serif text-sm text-starlight font-semibold mt-0.5">Waning Crescent in Libra</h3>
+              <p class="text-[11px] text-white/60 mt-1 leading-relaxed">
+                Venus trine Saturn favors heartfelt commitments; release old clutter before the New Moon.
+              </p>
+            </div>
+          </div>
+
+          <!-- 12-Sign Quick Strip -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="font-serif text-sm text-starlight tracking-wide">Explore All Signs</h3>
+              <span class="text-[10px] text-white/45">Swipe →</span>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${ZODIAC_SIGNS.map(z => {
+                const active = z.id === state.activeSignId;
+                return `
+                  <button onclick="selectQuickSign('${z.id}')" class="shrink-0 w-16 py-2.5 rounded-2xl flex flex-col items-center gap-1 transition ${active ? 'glass-gold text-gold' : 'glass-card text-white/65 hover:text-white'}">
+                    <span class="text-lg leading-none">${z.glyph}</span>
+                    <span class="text-[10px] font-medium">${z.name}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectQuickSign(signId) {
+      state.activeSignId = signId;
+      renderHome();
+    }
+
+    // ==========================================
+    // 9. SCREEN 2: BIRTH CHART (NATAL)
+    // ==========================================
+    function renderNatal() {
+      const container = document.getElementById('app-content');
+      const selectedPlanet = NATAL_PLANETS.find(p => p.id === state.selectedPlanetId) || NATAL_PLANETS[3];
+      const birthSubtitle = formatDisplayDate(state.userProfile.birthDate) + ' • ' +
+        (state.userProfile.unknownTime ? 'Solar Chart' : formatDisplayTime(state.userProfile.birthTime)) +
+        ' • ' + state.userProfile.birthCity;
+
+      container.innerHTML = `
+        <div class="screen-view space-y-4">
+          <!-- Header -->
+          <div class="flex items-start justify-between pt-1 gap-2">
+            <div class="min-w-0">
+              <p class="text-[11px] uppercase tracking-[0.2em] text-gold/80 font-medium">${escapeHtml(state.userProfile.name.toUpperCase())}'S NATAL BLUEPRINT</p>
+              <h1 class="font-serif text-2xl font-semibold text-starlight mt-0.5">Birth Chart</h1>
+              <p class="text-[11px] text-white/55 mt-0.5 truncate">${escapeHtml(birthSubtitle)}</p>
+            </div>
+            <button onclick="openOnboardingModal(false)" class="glass-gold px-3 py-1.5 rounded-full text-[11px] font-medium text-gold hover:bg-gold/20 transition active:scale-95 shrink-0">
+              Edit
+            </button>
+          </div>
+
+          <!-- Toggle Tabs -->
+          <div class="glass-card p-1 rounded-2xl grid grid-cols-2 gap-1">
+            <button onclick="setNatalSubTab('wheel')" class="py-2 rounded-xl text-xs font-medium transition ${state.natalSubTab === 'wheel' ? 'bg-gold/20 text-gold border border-gold/30' : 'text-white/55 hover:text-white'}">
+              Wheel View
+            </button>
+            <button onclick="setNatalSubTab('list')" class="py-2 rounded-xl text-xs font-medium transition ${state.natalSubTab === 'list' ? 'bg-gold/20 text-gold border border-gold/30' : 'text-white/55 hover:text-white'}">
+              Placements & Aspects
+            </button>
+          </div>
+
+          ${state.natalSubTab === 'wheel' ? `
+            <!-- Interactive SVG Natal Wheel -->
+            <div class="glass-card rounded-3xl p-3 flex flex-col items-center">
+              <div class="w-full max-w-[300px] aspect-square">
+                ${buildNatalWheelSVG()}
+              </div>
+              <p class="text-[10px] text-white/45 mt-1 tracking-wide">Tap any planetary glyph to inspect placement</p>
+
+              <!-- Aspect Filter Pills -->
+              <div class="flex items-center justify-center gap-1.5 mt-3 w-full">
+                <button onclick="setAspectFilter('all')" class="px-2.5 py-1 rounded-full text-[10px] font-medium transition ${state.aspectFilter === 'all' ? 'bg-gold/20 text-gold border border-gold/40' : 'bg-white/5 text-white/55 border border-white/10'}">
+                  All Aspects
+                </button>
+                <button onclick="setAspectFilter('harmonious')" class="px-2.5 py-1 rounded-full text-[10px] font-medium transition ${state.aspectFilter === 'harmonious' ? 'bg-sky-400/20 text-sky-300 border border-sky-400/40' : 'bg-white/5 text-white/55 border border-white/10'}">
+                  Harmonious
+                </button>
+                <button onclick="setAspectFilter('challenging')" class="px-2.5 py-1 rounded-full text-[10px] font-medium transition ${state.aspectFilter === 'challenging' ? 'bg-rose-400/20 text-rose-300 border border-rose-400/40' : 'bg-white/5 text-white/55 border border-white/10'}">
+                  Challenging
+                </button>
+              </div>
+            </div>
+
+            <!-- Selected Planet Detail Card -->
+            <div class="glass-gold rounded-3xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-2xl bg-midnight/80 border border-gold/30 flex items-center justify-center text-lg" style="color:${selectedPlanet.color}">${selectedPlanet.glyph}</span>
+                  <div>
+                    <h3 class="font-serif text-base text-starlight font-semibold">${selectedPlanet.name} in ${selectedPlanet.sign}</h3>
+                    <p class="text-[11px] text-gold/90">${selectedPlanet.degree} • ${selectedPlanet.house}</p>
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-starlight/85 leading-relaxed pt-1">${selectedPlanet.insight}</p>
+            </div>
+          ` : `
+            <!-- Placements List -->
+            <div class="space-y-2.5">
+              <h3 class="font-serif text-sm text-gold tracking-wide">Planetary Placements</h3>
+              ${NATAL_PLANETS.map(p => `
+                <button onclick="selectPlanet('${p.id}', true)" class="w-full text-left glass-card rounded-2xl p-3.5 flex items-center justify-between hover:border-gold/30 transition">
+                  <div class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center text-base" style="color:${p.color}">${p.glyph}</span>
+                    <div>
+                      <p class="text-xs font-semibold text-starlight">${p.name} in ${p.sign}</p>
+                      <p class="text-[10px] text-white/50">${p.degree} • ${p.house}</p>
+                    </div>
+                  </div>
+                  <span class="text-[10px] text-gold/80">Inspect →</span>
+                </button>
+              `).join('')}
+
+              <h3 class="font-serif text-sm text-gold tracking-wide pt-2">Key Natal Aspects</h3>
+              ${NATAL_ASPECTS.map(a => {
+                const p1 = NATAL_PLANETS.find(p => p.id === a.from);
+                const p2 = NATAL_PLANETS.find(p => p.id === a.to);
+                return `
+                  <div class="glass-card rounded-2xl p-3.5 space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-medium text-starlight">${p1.glyph} ${p1.name} ${a.type} ${p2.glyph} ${p2.name}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/5" style="color:${a.color}">Orb ${a.orb}</span>
+                    </div>
+                    <p class="text-[11px] text-white/60 leading-relaxed">${a.meaning}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function buildNatalWheelSVG() {
+      const cx = 150, cy = 150;
+      const rOuter = 138, rZodiac = 112, rInner = 64;
+      const pt = (r, deg) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        return { x: (cx + r * Math.cos(rad)).toFixed(1), y: (cy + r * Math.sin(rad)).toFixed(1) };
+      };
+
+      let segments = '';
+      ZODIAC_SIGNS.forEach((z, idx) => {
+        const angle = idx * 30;
+        const p1 = pt(rOuter, angle);
+        const p2 = pt(rZodiac, angle);
+        const label = pt((rOuter + rZodiac) / 2, angle + 15);
+        segments += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#E6C27A" stroke-opacity="0.25" stroke-width="0.8"/>`;
+        segments += `<text x="${label.x}" y="${label.y}" fill="#E6C27A" fill-opacity="0.78" font-size="11" text-anchor="middle" dominant-baseline="central">${z.glyph}</text>`;
+      });
+
+      let houses = '';
+      for (let i = 0; i < 12; i++) {
+        const p1 = pt(rZodiac, i * 30);
+        const p2 = pt(rInner, i * 30);
+        houses += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#A78BFA" stroke-opacity="0.16" stroke-width="0.7"/>`;
+      }
+
+      let aspects = '';
+      NATAL_ASPECTS
+        .filter(a => state.aspectFilter === 'all' || a.category === state.aspectFilter)
+        .forEach(a => {
+          const pFrom = NATAL_PLANETS.find(p => p.id === a.from);
+          const pTo = NATAL_PLANETS.find(p => p.id === a.to);
+          const c1 = pt(rInner - 2, pFrom.angle);
+          const c2 = pt(rInner - 2, pTo.angle);
+          const isHighlighted = a.from === state.selectedPlanetId || a.to === state.selectedPlanetId;
+          aspects += `<line x1="${c1.x}" y1="${c1.y}" x2="${c2.x}" y2="${c2.y}" stroke="${a.color}" stroke-width="${isHighlighted ? 1.8 : 0.9}" stroke-opacity="${isHighlighted ? 0.92 : 0.38}" stroke-dasharray="${a.type === 'Square' ? '3 2' : 'none'}"/>`;
+        });
+
+      let planets = '';
+      NATAL_PLANETS.forEach(p => {
+        const pos = pt(88, p.angle);
+        const isSel = p.id === state.selectedPlanetId;
+        planets += `
+          <g onclick="selectPlanet('${p.id}', false)" style="cursor:pointer;">
+            <circle cx="${pos.x}" cy="${pos.y}" r="${isSel ? 13 : 10}" fill="${isSel ? 'rgba(230,194,122,0.22)' : 'rgba(11,13,23,0.9)'}" stroke="${isSel ? '#E6C27A' : p.color}" stroke-width="${isSel ? 1.8 : 1}"/>
+            <text x="${pos.x}" y="${pos.y}" fill="${p.color}" font-size="11" text-anchor="middle" dominant-baseline="central">${p.glyph}</text>
+          </g>
+        `;
+      });
+
+      return `
+        <svg viewBox="0 0 300 300" class="w-full h-full">
+          <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="rgba(11,13,23,0.75)" stroke="#E6C27A" stroke-opacity="0.35" stroke-width="1.2"/>
+          <circle cx="${cx}" cy="${cy}" r="${rZodiac}" fill="none" stroke="#E6C27A" stroke-opacity="0.28" stroke-width="1"/>
+          <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="rgba(19,22,41,0.7)" stroke="#A78BFA" stroke-opacity="0.3" stroke-width="1"/>
+          ${segments}
+          ${houses}
+          ${aspects}
+          ${planets}
+        </svg>
+      `;
+    }
+
+    function setNatalSubTab(tab) {
+      state.natalSubTab = tab;
+      renderNatal();
+    }
+
+    function setAspectFilter(filter) {
+      state.aspectFilter = filter;
+      renderNatal();
+    }
+
+    function selectPlanet(planetId, switchToWheel) {
+      state.selectedPlanetId = planetId;
+      if (switchToWheel) state.natalSubTab = 'wheel';
+      renderNatal();
+    }
+
+    // ==========================================
+    // 10. SCREEN 3: COMPATIBILITY (SYNASTRY)
+    // ==========================================
+    function computeCompatibility(signA, signB) {
+      const pair = [signA.element, signB.element].sort().join('-');
+      const baseMap = {
+        'Water-Water': { score: 94, badge: 'Soulful Water Harmony', summary: 'An intuitive, deeply affectionate bond where emotions are understood without needing many words.' },
+        'Fire-Fire': { score: 89, badge: 'Radiant Fire Spark', summary: 'Vibrant passion and fearless adventure—you inspire each other to dream bigger every day.' },
+        'Earth-Earth': { score: 91, badge: 'Enduring Earth Foundation', summary: 'Steady devotion, shared values, and a calm rhythm that builds lasting security together.' },
+        'Air-Air': { score: 88, badge: 'Electric Air Synergy', summary: 'Endless curiosity, witty banter, and effortless mental alignment keep this pairing fresh.' },
+        'Earth-Water': { score: 92, badge: 'Nurturing Earth & Water', summary: 'Emotional depth meets grounded care—a naturally supportive and deeply loyal connection.' },
+        'Air-Fire': { score: 90, badge: 'Dynamic Fire & Air', summary: 'Air fans Fire’s flame, creating exhilarating momentum, creativity, and joyful spontaneity.' },
+        'Fire-Water': { score: 74, badge: 'Magnetic Steam & Contrast', summary: 'Intense attraction that thrives when passion is balanced with patience and emotional tenderness.' },
+        'Air-Earth': { score: 76, badge: 'Mindful Balance', summary: 'Different tempos that complement each other beautifully when practicality meets fresh ideas.' },
+        'Air-Water': { score: 79, badge: 'Dreamy Intellect', summary: 'A poetic blend of head and heart—clear communication turns sensitivity into strength.' },
+        'Earth-Fire': { score: 78, badge: 'Grounded Ambition', summary: 'Bold vision paired with steady execution; mutual respect makes you an unstoppable team.' }
+      };
+
+      const info = baseMap[pair] || { score: 84, badge: 'Celestial Alignment', summary: 'A unique cosmic pairing full of growth and discovery.' };
+      const seed = (signA.name.length * 7 + signB.name.length * 5) % 9;
+      return {
+        ...info,
+        emotional: Math.min(98, info.score + (seed % 5) - 2),
+        communication: Math.min(98, info.score - (seed % 6) + 3),
+        chemistry: Math.min(98, info.score + (seed % 7) - 1),
+        longTerm: Math.min(98, info.score - (seed % 4) + 1)
+      };
+    }
+
+    function renderSynastry() {
+      const signA = getSign(state.synastrySignA);
+      const signB = getSign(state.synastrySignB);
+      const comp = computeCompatibility(signA, signB);
+      const radius = 58;
+      const circumference = 2 * Math.PI * radius;
+      const offset = circumference - (comp.score / 100) * circumference;
+
+      const bars = [
+        { label: 'Emotional Bond', val: comp.emotional, color: 'from-lavender to-indigo-300' },
+        { label: 'Communication', val: comp.communication, color: 'from-sky-400 to-cyan-300' },
+        { label: 'Chemistry', val: comp.chemistry, color: 'from-pink-400 to-rose-300' },
+        { label: 'Long-Term Potential', val: comp.longTerm, color: 'from-gold to-amber-200' }
+      ];
+
+      const container = document.getElementById('app-content');
+      container.innerHTML = `
+        <div class="screen-view space-y-5">
+          <div class="pt-1">
+            <p class="text-[11px] uppercase tracking-[0.2em] text-gold/80 font-medium">COSMIC SYNASTRY</p>
+            <h1 class="font-serif text-2xl font-semibold text-starlight mt-0.5">Compatibility</h1>
+          </div>
+
+          <!-- Two-Sign Picker -->
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <button onclick="openModal('synA')" class="glass-card rounded-3xl p-4 flex flex-col items-center gap-1 hover:border-gold/40 transition active:scale-95">
+              <span class="text-3xl text-gold leading-none">${signA.glyph}</span>
+              <span class="font-serif text-sm text-starlight font-semibold mt-1">${signA.name}</span>
+              <span class="text-[10px] text-white/50">${signA.element} • Tap to change</span>
+            </button>
+
+            <div class="w-8 h-8 rounded-full glass-gold flex items-center justify-center text-gold text-xs font-serif">&amp;</div>
+
+            <button onclick="openModal('synB')" class="glass-card rounded-3xl p-4 flex flex-col items-center gap-1 hover:border-lavender/40 transition active:scale-95">
+              <span class="text-3xl text-lavender leading-none">${signB.glyph}</span>
+              <span class="font-serif text-sm text-starlight font-semibold mt-1">${signB.name}</span>
+              <span class="text-[10px] text-white/50">${signB.element} • Tap to change</span>
+            </button>
+          </div>
+
+          <!-- Animated Score Ring -->
+          <div class="glass-gold rounded-3xl p-5 flex flex-col items-center text-center">
+            <div class="relative w-36 h-36 flex items-center justify-center">
+              <svg viewBox="0 0 140 140" class="w-full h-full -rotate-90">
+                <circle cx="70" cy="70" r="${radius}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="9"/>
+                <circle cx="70" cy="70" r="${radius}" fill="none" stroke="#E6C27A" stroke-width="9" stroke-linecap="round"
+                  stroke-dasharray="${circumference.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" class="ring-progress"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="font-serif text-3xl font-bold text-starlight">${comp.score}%</span>
+                <span class="text-[10px] uppercase tracking-widest text-gold">Match</span>
+              </div>
+            </div>
+
+            <span class="mt-2 px-3 py-1 rounded-full bg-lavender/15 border border-lavender/30 text-[11px] text-lavender font-medium">
+              ${comp.badge}
+            </span>
+            <p class="text-xs text-starlight/85 leading-relaxed mt-3">${comp.summary}</p>
+          </div>
+
+          <!-- 4 Breakdown Bars -->
+          <div class="glass-card rounded-3xl p-4 space-y-3.5">
+            <h3 class="font-serif text-sm text-starlight tracking-wide">Synastry Breakdown</h3>
+            ${bars.map(b => `
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                  <span class="text-white/75">${b.label}</span>
+                  <span class="text-gold font-semibold">${b.val}%</span>
+                </div>
+                <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r ${b.color} transition-all duration-700" style="width: ${b.val}%"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 11. SCREEN 4: DAILY TAROT & JOURNAL
+    // ==========================================
+    function buildTarotBackSVG() {
+      return `
+        <svg viewBox="0 0 120 190" class="w-full h-full">
+          <rect width="120" height="190" fill="#0D1123"/>
+          <rect x="7" y="7" width="106" height="176" rx="10" fill="none" stroke="#E6C27A" stroke-opacity="0.45" stroke-width="1"/>
+          <rect x="13" y="13" width="94" height="164" rx="7" fill="none" stroke="#A78BFA" stroke-opacity="0.3" stroke-width="0.8" stroke-dasharray="3 3"/>
+          <circle cx="60" cy="95" r="26" fill="none" stroke="#E6C27A" stroke-opacity="0.6" stroke-width="1.2"/>
+          <polygon points="60,54 74,95 60,136 46,95" fill="none" stroke="#E6C27A" stroke-opacity="0.7" stroke-width="1.1"/>
+          <path d="M60 79 L63 92 L76 95 L63 98 L60 111 L57 98 L44 95 L57 92 Z" fill="#E6C27A" opacity="0.85"/>
+          <circle cx="60" cy="30" r="2.2" fill="#E6C27A"/>
+          <circle cx="60" cy="160" r="2.2" fill="#E6C27A"/>
+        </svg>
+      `;
+    }
+
+    function dealTarotSpread(animate) {
+      const shuffled = [...TAROT_DECK].sort(() => Math.random() - 0.5);
+      state.tarotSpread = shuffled.slice(0, 3).map(card => ({
+        ...card,
+        reversed: state.includeReversed ? Math.random() < 0.4 : false
+      }));
+      state.tarotFlipped = [false, false, false];
+      if (state.activeTab === 'tarot') {
+        renderTarot(animate);
+      }
+    }
+
+    function setTarotSubTab(tab) {
+      state.tarotSubTab = tab;
+      renderTarot(false);
+    }
+
+    function toggleReversedCards() {
+      state.includeReversed = !state.includeReversed;
+      dealTarotSpread(true);
+    }
+
+    function selectMood(mood) {
+      state.selectedMood = mood;
+      renderTarotGuidance();
+    }
+
+    function flipTarotCard(index) {
+      state.tarotFlipped[index] = !state.tarotFlipped[index];
+      const inner = document.getElementById('tarot-inner-' + index);
+      if (inner) {
+        inner.classList.toggle('is-flipped', state.tarotFlipped[index]);
+      }
+      renderTarotGuidance();
+    }
+
+    function saveTarotReading() {
+      const noteEl = document.getElementById('tarot-journal-note');
+      const note = noteEl ? noteEl.value.trim() : '';
+      const positions = ['Past', 'Present', 'Future'];
+      const now = new Date();
+      const timestamp = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) +
+        ' • ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+      const entry = {
+        id: 'entry-' + Date.now(),
+        timestamp,
+        mood: state.selectedMood,
+        note: note || 'Logged a quiet celestial check-in.',
+        cards: state.tarotSpread.map((c, i) => ({
+          position: positions[i],
+          id: c.id,
+          title: c.title,
+          numeral: c.numeral,
+          reversed: !!c.reversed,
+          meaning: c.reversed ? c.reversedMeaning : c.meaning,
+          guidance: c.reversed ? c.reversedGuidance : c.guidance
+        }))
+      };
+
+      state.tarotJournal.unshift(entry);
+      try {
+        localStorage.setItem(STORAGE_KEYS.journal, JSON.stringify(state.tarotJournal));
+      } catch (e) {}
+
+      if (noteEl) noteEl.value = '';
+      showToast('Reading saved to Tarot Journal');
+      renderTarot(false);
+    }
+
+    function deleteJournalEntry(id) {
+      state.tarotJournal = state.tarotJournal.filter(e => e.id !== id);
+      if (state.expandedJournalId === id) state.expandedJournalId = null;
+      try {
+        localStorage.setItem(STORAGE_KEYS.journal, JSON.stringify(state.tarotJournal));
+      } catch (e) {}
+      renderTarot(false);
+      showToast('Journal entry removed');
+    }
+
+    function toggleJournalExpand(id) {
+      state.expandedJournalId = state.expandedJournalId === id ? null : id;
+      renderTarot(false);
+    }
+
+    function renderTarot(animateShuffle) {
+      const positions = ['Past', 'Present', 'Future'];
+      const container = document.getElementById('app-content');
+
+      container.innerHTML = `
+        <div class="screen-view space-y-4">
+          <div class="pt-1">
+            <p class="text-[11px] uppercase tracking-[0.2em] text-gold/80 font-medium">ARCANA ORACLE</p>
+            <h1 class="font-serif text-2xl font-semibold text-starlight mt-0.5">Daily Tarot</h1>
+          </div>
+
+          <!-- Segmented Bar: Daily Spread | Journal -->
+          <div class="glass-card p-1 rounded-2xl grid grid-cols-2 gap-1">
+            <button onclick="setTarotSubTab('spread')" class="py-2 rounded-xl text-xs font-medium transition ${state.tarotSubTab === 'spread' ? 'bg-gold/20 text-gold border border-gold/30' : 'text-white/55 hover:text-white'}">
+              Daily Spread
+            </button>
+            <button onclick="setTarotSubTab('journal')" class="py-2 rounded-xl text-xs font-medium transition flex items-center justify-center gap-1.5 ${state.tarotSubTab === 'journal' ? 'bg-gold/20 text-gold border border-gold/30' : 'text-white/55 hover:text-white'}">
+              <span>Journal</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] ${state.tarotSubTab === 'journal' ? 'bg-gold text-midnight font-bold' : 'bg-white/10 text-white/75'}">${state.tarotJournal.length}</span>
+            </button>
+          </div>
+
+          ${state.tarotSubTab === 'spread' ? `
+            <!-- Controls: Include Reversed + Shuffle -->
+            <div class="flex items-center justify-between gap-2">
+              <button onclick="toggleReversedCards()" class="flex items-center gap-2 text-xs text-white/75 select-none">
+                <div class="w-9 h-5 rounded-full p-0.5 transition-colors ${state.includeReversed ? 'bg-lavender' : 'bg-white/15'}">
+                  <div class="w-4 h-4 rounded-full bg-white shadow transition-transform ${state.includeReversed ? 'translate-x-4' : 'translate-x-0'}"></div>
+                </div>
+                <span>Include Reversed</span>
+              </button>
+
+              <button onclick="dealTarotSpread(true)" class="glass-gold px-3.5 py-1.5 rounded-full text-xs font-medium text-gold flex items-center gap-1.5 hover:bg-gold/20 transition active:scale-95">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m0 0l4-4m-4 4l4 4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>Shuffle</span>
+              </button>
+            </div>
+
+            <!-- 3-Card Tarot Spread -->
+            <div class="grid grid-cols-3 gap-2.5 ${animateShuffle ? 'shuffling' : ''}">
+              ${state.tarotSpread.map((card, i) => `
+                <div class="flex flex-col items-center gap-2">
+                  <span class="text-[10px] uppercase tracking-[0.18em] text-white/50 font-medium">${positions[i]}</span>
+                  <div onclick="flipTarotCard(${i})" class="tarot-perspective w-full aspect-[2/3.2] cursor-pointer">
+                    <div id="tarot-inner-${i}" class="tarot-inner ${state.tarotFlipped[i] ? 'is-flipped' : ''}">
+                      <div class="tarot-face border border-gold/40 bg-[#0D1123] shadow-lg">
+                        ${buildTarotBackSVG()}
+                      </div>
+                      <div class="tarot-face tarot-front border border-gold/50 bg-[#0D1124] flex flex-col shadow-lg">
+                        <div class="flex-1 overflow-hidden ${card.reversed ? 'tarot-art-reversed' : ''}">${card.svg}</div>
+                        <div class="bg-[#090B14]/95 py-1.5 px-1 text-center border-t border-gold/25">
+                          <p class="text-[8px] ${card.reversed ? 'text-lavender' : 'text-gold/80'} tracking-widest">${card.numeral}${card.reversed ? ' • REV' : ''}</p>
+                          <p class="font-serif text-[9.5px] text-starlight truncate">${card.title}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div id="tarot-guidance-panel" class="space-y-3"></div>
+          ` : renderTarotJournalList()}
+        </div>
+      `;
+
+      if (state.tarotSubTab === 'spread') {
+        renderTarotGuidance();
+      }
+    }
+
+    function renderTarotGuidance() {
+      const panel = document.getElementById('tarot-guidance-panel');
+      if (!panel) return;
+
+      const positions = ['Past', 'Present', 'Future'];
+      const moods = ['Reflective', 'Hopeful', 'Grounded', 'Curious', 'Inspired'];
+      const revealed = state.tarotSpread
+        .map((card, i) => ({ card, pos: positions[i], isFlipped: state.tarotFlipped[i] }))
+        .filter(item => item.isFlipped);
+
+      if (revealed.length === 0) {
+        panel.innerHTML = `
+          <div class="glass-card rounded-3xl p-5 text-center">
+            <p class="font-serif text-sm text-gold mb-1">Awaiting Your Touch</p>
+            <p class="text-xs text-white/55">Tap any face-down card above to unveil its celestial message.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const cardsHtml = revealed.map(item => {
+        const isRev = !!item.card.reversed;
+        const meaning = isRev ? item.card.reversedMeaning : item.card.meaning;
+        const guidance = isRev ? item.card.reversedGuidance : item.card.guidance;
+        return `
+          <div class="glass-gold rounded-3xl p-4 screen-view">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] uppercase tracking-[0.2em] text-lavender font-semibold">${item.pos} • ${item.card.numeral}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full ${isRev ? 'bg-lavender/20 text-lavender' : 'bg-gold/15 text-gold'}">${isRev ? 'Reversed' : 'Upright'}</span>
+            </div>
+            <h3 class="font-serif text-base text-starlight font-semibold">${item.card.title}</h3>
+            <p class="text-[11px] text-gold mt-0.5 mb-2">${meaning}</p>
+            <p class="text-xs text-starlight/85 leading-relaxed">${guidance}</p>
+          </div>
+        `;
+      }).join('');
+
+      const noteInput = document.getElementById('tarot-journal-note');
+      const existingNote = noteInput ? noteInput.value : '';
+
+      const journalFormHtml = `
+        <div class="glass-card rounded-3xl p-4 space-y-3 border-lavender/25">
+          <div class="flex items-center justify-between">
+            <h3 class="font-serif text-sm text-starlight tracking-wide">Log to Tarot Journal</h3>
+            <span class="text-[10px] text-white/45">${revealed.length}/3 flipped</span>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            ${moods.map(m => `
+              <button type="button" onclick="selectMood('${m}')" class="px-2.5 py-1 rounded-full text-[11px] transition ${state.selectedMood === m ? 'bg-lavender/25 text-lavender border border-lavender/50 font-medium' : 'bg-white/5 text-white/60 border border-white/10 hover:text-white'}">
+                ${m}
+              </button>
+            `).join('')}
+          </div>
+
+          <textarea id="tarot-journal-note" rows="2" placeholder="Write a quick reflection on how these cards resonate today..."
+            class="w-full bg-white/[0.04] border border-white/15 rounded-2xl p-3 text-xs text-starlight placeholder-white/35 focus:outline-none focus:border-gold/50 resize-none">${escapeHtml(existingNote)}</textarea>
+
+          <button onclick="saveTarotReading()" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-gold to-[#f2d694] text-midnight font-serif font-semibold text-xs tracking-wider hover:brightness-105 active:scale-[0.98] transition">
+            Save Reading
+          </button>
+        </div>
+      `;
+
+      panel.innerHTML = cardsHtml + journalFormHtml;
+    }
+
+    function renderTarotJournalList() {
+      if (state.tarotJournal.length === 0) {
+        return `
+          <div class="glass-card rounded-3xl p-7 text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-gold/10 border border-gold/25 flex items-center justify-center text-gold text-xl">✦</div>
+            <h3 class="font-serif text-base text-starlight">Your Journal is Empty</h3>
+            <p class="text-xs text-white/55 leading-relaxed">Draw your Daily Spread and save a reflection to build your personal arcana archive.</p>
+            <button onclick="setTarotSubTab('spread')" class="glass-gold px-4 py-2 rounded-full text-xs font-medium text-gold">
+              Draw a Spread
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-3">
+          ${state.tarotJournal.map(entry => {
+            const isExpanded = state.expandedJournalId === entry.id;
+            return `
+              <div class="glass-card rounded-3xl p-4 space-y-2.5 transition">
+                <div class="flex items-start justify-between gap-2">
+                  <div onclick="toggleJournalExpand('${entry.id}')" class="cursor-pointer flex-1">
+                    <div class="flex items-center gap-2">
+                      <span class="text-[10px] text-white/50">${escapeHtml(entry.timestamp)}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-lavender/15 text-lavender border border-lavender/25">${escapeHtml(entry.mood)}</span>
+                    </div>
+                  </div>
+                  <button onclick="deleteJournalEntry('${entry.id}')" class="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-white/45 hover:text-rose-400 hover:bg-rose-400/10 transition" title="Delete Entry">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 6h18M8 6V4h8v2m-9 0l1 14h8l1-14" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div onclick="toggleJournalExpand('${entry.id}')" class="cursor-pointer flex flex-wrap gap-1.5">
+                  ${entry.cards.map(c => `
+                    <span class="text-[10px] px-2.5 py-1 rounded-full bg-white/[0.04] border border-gold/25 text-starlight/90">
+                      <span class="text-gold/80">${c.position[0]}:</span> ${escapeHtml(c.title)} <span class="${c.reversed ? 'text-lavender' : 'text-white/45'}">(${c.reversed ? 'Rev' : 'Up'})</span>
+                    </span>
+                  `).join('')}
+                </div>
+
+                <p onclick="toggleJournalExpand('${entry.id}')" class="cursor-pointer text-xs text-starlight/80 leading-relaxed italic">
+                  "${escapeHtml(entry.note)}"
+                </p>
+
+                ${isExpanded ? `
+                  <div class="pt-2.5 border-t border-white/10 space-y-2 screen-view">
+                    ${entry.cards.map(c => `
+                      <div class="bg-white/[0.03] rounded-2xl p-2.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="font-serif text-gold">${c.position}: ${escapeHtml(c.title)}</span>
+                          <span class="text-[10px] ${c.reversed ? 'text-lavender' : 'text-white/50'}">${c.reversed ? 'Reversed' : 'Upright'}</span>
+                        </div>
+                        <p class="text-[10.5px] text-white/75 mt-0.5">${escapeHtml(c.meaning)}</p>
+                        <p class="text-[10.5px] text-white/50 mt-0.5 leading-relaxed">${escapeHtml(c.guidance)}</p>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `
+                  <button onclick="toggleJournalExpand('${entry.id}')" class="text-[10px] text-gold/80 hover:text-gold transition">
+                    Tap to view card meanings ▾
+                  </button>
+                `}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // 12. BOOTSTRAP APP
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      generateStarfield();
+      updateClock();
+      setInterval(updateClock, 30000);
+      loadPersistedState();
+      dealTarotSpread(false);
+      switchTab('home');
+
+      if (!state.userProfile.onboarded) {
+        openOnboardingModal(true);
+      }
+    });
+  </script>
+</body>
+</html>

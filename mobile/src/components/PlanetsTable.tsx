@@ -4,7 +4,7 @@ import { Language, Planet } from "../types";
 import { ZodiacIcon } from "./ZodiacBadge";
 import { C } from "../theme/colors";
 import { DIGNITY_GUIDE, HOUSE_MEANINGS, PLANET_MEANINGS } from "../theme/astroGuide";
-import { getCopy } from "../theme/i18n";
+import { getCopy, getPrototypeCopy } from "../theme/i18n";
 
 function formatDeg(deg?: number): string {
   if (deg === undefined || deg === null || !Number.isFinite(deg)) return "";
@@ -41,11 +41,14 @@ function dignityStyle(dignity?: Planet["dignity"]) {
 export function PlanetsTable({
   planets,
   language = "English",
+  onInspectPlanet,
 }: {
   planets: Planet[];
   language?: Language;
+  onInspectPlanet?: (planetId: string) => void;
 }) {
   const t = getCopy(language).kundli.planets;
+  const pc = getPrototypeCopy(language).kundli;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showLegend, setShowLegend] = useState(false);
 
@@ -320,6 +323,16 @@ export function PlanetsTable({
                       </Text>
                       {DIGNITY_GUIDE.Vargottama}
                     </Text>
+                  )}
+                  {onInspectPlanet && (
+                    <Pressable
+                      onPress={() => onInspectPlanet(p.id)}
+                      style={{ alignSelf: "flex-start", paddingTop: 4 }}
+                    >
+                      <Text style={{ color: C.gold, fontSize: 12, fontWeight: "700" }}>
+                        {pc.inspectInWheel}
+                      </Text>
+                    </Pressable>
                   )}
                 </View>
               )}
